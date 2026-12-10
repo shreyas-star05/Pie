@@ -305,7 +305,7 @@ class PieFlowTest {
         waitSynced()
         val fuel = vm.data.value.entries.first { it.category == "Fuel" }.id
         http("/debug/cell", JSONObject(mapOf("tab" to ME, "id" to fuel, "column" to "Amount", "value" to 109)).toString())
-        val row = JSONArray(listOf(LocalDate.now().toString(), "", "Expense", 40, "Tea", "Cash", "typed in the Sheet"))
+        val row = JSONArray(listOf(LocalDate.now().toString(), "", "Expense", 40, "Tea", "Cash", "typed by the owner"))
         http("/debug/row", JSONObject().put("tab", ME).put("values", row).toString())
         press("nav:history")
         press("refresh")
