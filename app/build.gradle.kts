@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,7 +10,7 @@ plugins {
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // The family Sheet's web-app link (ends in /exec), built into the app so nobody ever types it.
-val pieProps = java.util.Properties().apply {
+val pieProps = Properties().apply {
     val f = rootProject.file("pie.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
