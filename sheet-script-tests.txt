@@ -1,0 +1,154 @@
+TAP version 13
+# Subtest: the Sheet columns match the app (core Sheet.kt)
+ok 1 - the Sheet columns match the app (core Sheet.kt)
+  ---
+  duration_ms: 2.445039
+  type: 'test'
+  ...
+# Subtest: ping and the plain link say what is deployed
+ok 2 - ping and the plain link say what is deployed
+  ---
+  duration_ms: 0.789805
+  type: 'test'
+  ...
+# Subtest: joining turns the empty Sheet1 into People, makes the person tab and the All tab
+ok 3 - joining turns the empty Sheet1 into People, makes the person tab and the All tab
+  ---
+  duration_ms: 1.773671
+  type: 'test'
+  ...
+# Subtest: a Sheet that already has other tabs gets People added at the front
+ok 4 - a Sheet that already has other tabs gets People added at the front
+  ---
+  duration_ms: 1.391247
+  type: 'test'
+  ...
+# Subtest: an email is stored in small letters without spaces, and a second person gets their own tab
+ok 5 - an email is stored in small letters without spaces, and a second person gets their own tab
+  ---
+  duration_ms: 0.817927
+  type: 'test'
+  ...
+# Subtest: joining is refused for bad emails, short passwords, emails already in, and when closed
+ok 6 - joining is refused for bad emails, short passwords, emails already in, and when closed
+  ---
+  duration_ms: 0.811197
+  type: 'test'
+  ...
+# Subtest: login checks the email (any case, stray spaces) and the password, and notes the last sync
+ok 7 - login checks the email (any case, stray spaces) and the password, and notes the last sync
+  ---
+  duration_ms: 0.742674
+  type: 'test'
+  ...
+# Subtest: a password the owner retyped in the Sheet as a number still works
+ok 8 - a password the owner retyped in the Sheet as a number still works
+  ---
+  duration_ms: 0.766911
+  type: 'test'
+  ...
+# Subtest: someone removed from People and joining again gets their old tab back
+ok 9 - someone removed from People and joining again gets their old tab back
+  ---
+  duration_ms: 1.655764
+  type: 'test'
+  ...
+# Subtest: nothing a person can see talks about the Sheet
+ok 10 - nothing a person can see talks about the Sheet
+  ---
+  duration_ms: 1.030125
+  type: 'test'
+  ...
+# Subtest: sync writes one row per entry with real dates and numbers
+ok 11 - sync writes one row per entry with real dates and numbers
+  ---
+  duration_ms: 0.987291
+  type: 'test'
+  ...
+# Subtest: sending the same entry again never makes a second row; a changed entry is replaced in place
+ok 12 - sending the same entry again never makes a second row; a changed entry is replaced in place
+  ---
+  duration_ms: 0.99957
+  type: 'test'
+  ...
+# Subtest: delete removes the row; the last change for an id wins; unknown ids are ignored
+ok 13 - delete removes the row; the last change for an id wins; unknown ids are ignored
+  ---
+  duration_ms: 1.567612
+  type: 'test'
+  ...
+# Subtest: deleting the only row left on a trimmed sheet blanks it instead of failing
+ok 14 - deleting the only row left on a trimmed sheet blanks it instead of failing
+  ---
+  duration_ms: 0.751117
+  type: 'test'
+  ...
+# Subtest: a full sheet grows instead of refusing new rows
+ok 15 - a full sheet grows instead of refusing new rows
+  ---
+  duration_ms: 1.100481
+  type: 'test'
+  ...
+# Subtest: impossible entries are refused one by one; the rest still land
+ok 16 - impossible entries are refused one by one; the rest still land
+  ---
+  duration_ms: 0.746109
+  type: 'test'
+  ...
+# Subtest: text that looks like a formula is stored as text, and long text is cut
+ok 17 - text that looks like a formula is stored as text, and long text is cut
+  ---
+  duration_ms: 0.718848
+  type: 'test'
+  ...
+# Subtest: sync only sends back entries from the date asked for
+ok 18 - sync only sends back entries from the date asked for
+  ---
+  duration_ms: 0.701602
+  type: 'test'
+  ...
+# Subtest: rows the owner typed by hand get an id and come to the phone; unreadable rows stay but are not sent
+ok 19 - rows the owner typed by hand get an id and come to the phone; unreadable rows stay but are not sent
+  ---
+  duration_ms: 1.347191
+  type: 'test'
+  ...
+# Subtest: a wrong password or unknown email never touches the entries
+ok 20 - a wrong password or unknown email never touches the entries
+  ---
+  duration_ms: 0.603425
+  type: 'test'
+  ...
+# Subtest: a busy Sheet answers busy instead of waiting forever
+ok 21 - a busy Sheet answers busy instead of waiting forever
+  ---
+  duration_ms: 0.592499
+  type: 'test'
+  ...
+# Subtest: if the person tab was deleted, the next sync makes a fresh one
+ok 22 - if the person tab was deleted, the next sync makes a fresh one
+  ---
+  duration_ms: 0.728433
+  type: 'test'
+  ...
+# Subtest: a Sheet that refuses the lakh number format falls back to the plain one
+ok 23 - a Sheet that refuses the lakh number format falls back to the plain one
+  ---
+  duration_ms: 0.652008
+  type: 'test'
+  ...
+# Subtest: the script asks only for this one Sheet (no Drive, Gmail or outside requests)
+ok 24 - the script asks only for this one Sheet (no Drive, Gmail or outside requests)
+  ---
+  duration_ms: 0.194492
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 82.675374
