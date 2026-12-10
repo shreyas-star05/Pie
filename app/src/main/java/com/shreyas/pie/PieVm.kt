@@ -152,12 +152,13 @@ class PieVm(app: Application) : AndroidViewModel(app) {
             loggedAt = orig?.loggedAt ?: now,
         )
         ask = null
+        val who = data.value.name
         if (editing) edit = null
         else form = freshForm(f.kind).copy(paidVia = f.paidVia, whenAt = f.whenAt)   // a picked day stays for the next entry
         viewModelScope.launch {
             repo.update { Sync.save(it, e).copy(lastPaidVia = it.lastPaidVia + (e.kind.label to e.paidVia)) }
             if (editing) snacks.tryEmit(Snack("Changes saved · ${Money.format(e.paise)} · ${e.category}"))
-            else snacks.tryEmit(Snack(Labels.saved(e)) { removeQuietly(e.id) })
+            else snacks.tryEmit(Snack(Labels.saved(e)) { if (data.value.name == who) removeQuietly(e.id) })
             syncSoon()
         }
     }
@@ -178,9 +179,10 @@ class PieVm(app: Application) : AndroidViewModel(app) {
     fun confirmDelete(e: Entry) {
         ask = null
         edit = null
+        val who = data.value.name
         viewModelScope.launch {
             repo.update { Sync.delete(it, e.id) }
-            snacks.tryEmit(Snack("Deleted ${Money.format(e.paise)} · ${e.category}") { restore(e) })
+            snacks.tryEmit(Snack("Deleted ${Money.format(e.paise)} · ${e.category}") { if (data.value.name == who) restore(e) })
             syncSoon()
         }
     }

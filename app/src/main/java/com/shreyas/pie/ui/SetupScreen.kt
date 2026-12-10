@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -70,9 +72,21 @@ fun SetupScreen(vm: PieVm, data: PieData) {
     }
 }
 
+/** Closes the keyboard, so it doesn't stay up over the keypad once Pie opens. */
+@Composable
+private fun rememberCloseKeyboard(): () -> Unit {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    return {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+}
+
 @Composable
 private fun LinkStep(vm: PieVm, data: PieData) {
     val ctx = LocalContext.current
+    val closeKeyboard = rememberCloseKeyboard()
     Text("1. Connect to the Sheet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     OutlinedTextField(
         value = vm.linkText,
@@ -81,7 +95,7 @@ private fun LinkStep(vm: PieVm, data: PieData) {
         placeholder = { Text("https://script.google.com/macros/s/…/exec") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { vm.connect() }),
+        keyboardActions = KeyboardActions(onGo = { closeKeyboard(); vm.connect() }),
         modifier = Modifier.fillMaxWidth().testTag("link"),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,7 +105,7 @@ private fun LinkStep(vm: PieVm, data: PieData) {
         if (vm.changingLink && data.url.isNotEmpty()) TextButton(onClick = { vm.changingLink = false; vm.linkText = data.url }) { Text("Keep the old link") }
     }
     Button(
-        onClick = { vm.connect() },
+        onClick = { closeKeyboard(); vm.connect() },
         enabled = !vm.busy && vm.linkText.isNotBlank(),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth().height(52.dp).testTag("connect"),
@@ -106,6 +120,7 @@ private fun LinkStep(vm: PieVm, data: PieData) {
 @Composable
 private fun WhoStep(vm: PieVm, data: PieData) {
     var show by remember { mutableStateOf(false) }
+    val closeKeyboard = rememberCloseKeyboard()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             "✓ Connected to ${data.sheetName.ifBlank { "your Sheet" }}",
@@ -131,7 +146,7 @@ private fun WhoStep(vm: PieVm, data: PieData) {
         singleLine = true,
         visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { vm.join() }),
+        keyboardActions = KeyboardActions(onDone = { closeKeyboard(); vm.join() }),
         trailingIcon = { TextButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") } },
         modifier = Modifier.fillMaxWidth().testTag("password"),
     )
@@ -141,7 +156,7 @@ private fun WhoStep(vm: PieVm, data: PieData) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Button(
-        onClick = { vm.join() },
+        onClick = { closeKeyboard(); vm.join() },
         enabled = !vm.busy,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth().height(52.dp).testTag("continue"),

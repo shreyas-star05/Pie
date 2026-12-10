@@ -14,6 +14,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Shortcuts and the reminder open Pie on the right screen. */
-    private fun handle(i: Intent?) {
+    fun handle(i: Intent?) {
         when (i?.action) {
             Shortcuts.ADD_EXPENSE -> vm.openAdd(Kind.EXPENSE)
             Shortcuts.ADD_INCOME -> vm.openAdd(Kind.INCOME)
@@ -84,6 +85,9 @@ fun PieRoot(vm: PieVm) {
     val syncing by vm.repo.syncing.collectAsState()
     val host = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    // a message about one person's entry never stays up for the next person
+    LaunchedEffect(data.name) { host.currentSnackbarData?.dismiss() }
 
     LaunchedEffect(Unit) {
         vm.snacks.collect { s ->
@@ -104,8 +108,14 @@ fun PieRoot(vm: PieVm) {
             vm.tab == Tab.SETTINGS -> SettingsScreen(vm, data, syncing)
             else -> AddScreen(vm, data, syncing)
         }
-        // at the top, so it never covers the Save button while the next entry is typed
-        SnackbarHost(host, Modifier.align(Alignment.TopCenter).statusBarsPadding().testTag("snack"))
+        // on Add it shows at the top, so it never covers Save while the next entry is typed
+        val top = data.loggedIn && editing == null && vm.tab == Tab.ADD
+        SnackbarHost(
+            host,
+            Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
+                .then(if (top) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
+                .testTag("snack"),
+        )
     }
 
     AskDialogs(vm, data)

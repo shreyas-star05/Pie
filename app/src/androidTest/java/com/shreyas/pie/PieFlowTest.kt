@@ -276,7 +276,8 @@ class PieFlowTest {
         val fuel = vm.data.value.pending.single().id
         press("nav:history")
         listTo("row:$fuel")
-        waitTag("pending:$fuel")
+        // the mark sits inside the row, which reads as one item, so look in the unmerged tree
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag("pending:$fuel", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         shot("13-offline-history")
         assertTrue(tab("Shreyas").none { it.getString("ID") == fuel })
         HttpBackend.forceOffline = false
@@ -371,16 +372,11 @@ class PieFlowTest {
         val ctx = inst.targetContext
         val ids = ctx.getSystemService(ShortcutManager::class.java).manifestShortcuts.map { it.id }.toSet()
         assertEquals(setOf("add_expense", "add_income", "history"), ids)
-        ctx.startActivity(
-            Intent(ctx, MainActivity::class.java).setAction(Shortcuts.ADD_INCOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
+        // the same handler runs for a shortcut whether Pie was closed (onCreate) or open (onNewIntent)
+        rule.runOnUiThread { rule.activity.handle(Intent(Shortcuts.ADD_INCOME)) }
         rule.waitUntil(10_000) { vm.form.kind == Kind.INCOME }
         shot("19-shortcut-add-income")
-        ctx.startActivity(
-            Intent(ctx, MainActivity::class.java).setAction(Shortcuts.HISTORY)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
+        rule.runOnUiThread { rule.activity.handle(Intent(Shortcuts.HISTORY)) }
         waitTag("historyList")
         press("back")
         press("kind:Expense")

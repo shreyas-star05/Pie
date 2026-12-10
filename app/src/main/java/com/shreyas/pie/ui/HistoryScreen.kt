@@ -113,7 +113,7 @@ private fun TotalsRow(t: Totals) {
     ) {
         Total("Spent", Money.format(t.spent), PieColors.expense, "totalSpent", Modifier.weight(1f))
         Total("Received", Money.format(t.received), PieColors.income, "totalReceived", Modifier.weight(1f))
-        Total("Left", Money.format(t.balance), MaterialTheme.colorScheme.onSurface, "totalLeft", Modifier.weight(1f))
+        Total("Balance", Money.format(t.balance), MaterialTheme.colorScheme.onSurface, "totalLeft", Modifier.weight(1f))
     }
 }
 
@@ -130,6 +130,7 @@ private fun StatusLine(data: PieData, syncing: Boolean) {
     val n = data.pending.size
     val text = when {
         syncing -> "Talking to the Sheet…"
+        data.needsLogin -> if (n > 0) "$n waiting to upload" else null
         n > 0 && data.lastError != null -> "$n waiting to upload: ${data.lastError}"
         n > 0 -> "$n waiting to upload"
         data.lastError != null -> data.lastError
