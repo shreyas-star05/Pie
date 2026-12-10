@@ -49,6 +49,9 @@ class Repo private constructor(private val ctx: Context) {
     /** The emulator test can swap this; the app always uses the real one. */
     @Volatile var backend: Backend = HttpBackend
 
+    /** The server: the family Sheet's web-app link, built into the app. */
+    val url: String get() = BuildConfig.SHEET_URL
+
     private fun load(): PieData = try {
         if (!file.baseFile.exists()) PieData() else PieData.fromJson(String(file.readFully(), Charsets.UTF_8))
     } catch (e: Exception) {
@@ -79,21 +82,21 @@ class Repo private constructor(private val ctx: Context) {
         }
     }
 
-    /** A setup request (ping, login, register) to [url]. Never throws. */
-    suspend fun ask(url: String, body: Map<String, Any?>): Answer = withContext(Dispatchers.IO) {
+    /** A sign-in request (login, register). Never throws. */
+    suspend fun ask(body: Map<String, Any?>): Answer = withContext(Dispatchers.IO) {
         try {
             val m = backend.call(url, body + ("appVersion" to BuildConfig.VERSION_NAME))
             if (m.bool("ok") == true) Answer.Ok(m)
-            else Answer.No(m.str("code") ?: "error", m.str("error") ?: "The Sheet said no.")
+            else Answer.No(m.str("code") ?: "error", m.str("error") ?: "That didn't work. Try again.")
         } catch (e: SheetLinkError) {
-            Answer.No("bad_link", e.message ?: "That link is not a Pie Sheet.")
+            Answer.No("bad_link", e.message ?: "Pie's server link is not working.")
         } catch (e: IOException) {
             Answer.Unreachable(e.message ?: "No internet connection.")
         }
     }
 
     /**
-     * Sends the queued changes and brings the phone in step with the Sheet. Safe to call any time and
+     * Sends the queued changes and brings the phone in step with the server. Safe to call any time and
      * from anywhere: only one sync runs at a time, and a change made meanwhile is sent by the next one.
      */
     suspend fun sync(): SyncResult = syncLock.withLock {
@@ -105,24 +108,24 @@ class Repo private constructor(private val ctx: Context) {
             val sent = snap.pending
             val body = mapOf(
                 "action" to "sync",
-                "name" to snap.name,
+                "email" to snap.email,
                 "password" to snap.password,
                 "ops" to sent.map { Sheet.op(it) },
                 "from" to Sync.windowStart(LocalDate.now()).toString(),
                 "appVersion" to BuildConfig.VERSION_NAME,
             )
             val m = try {
-                withContext(Dispatchers.IO) { backend.call(snap.url, body) }
+                withContext(Dispatchers.IO) { backend.call(url, body) }
             } catch (e: IOException) {
                 val msg = e.message ?: "No internet connection."
-                update { if (it.name == snap.name) it.copy(lastError = msg) else it }
+                update { if (it.email == snap.email) it.copy(lastError = msg) else it }
                 return@withLock SyncResult.Offline(msg)
             }
             if (m.bool("ok") != true) {
                 val code = m.str("code") ?: "error"
-                val msg = m.str("error") ?: "The Sheet said no."
+                val msg = m.str("error") ?: "That didn't work. Pie will try again."
                 val auth = code in Sheet.AUTH_CODES
-                update { if (it.name == snap.name) it.copy(lastError = msg, needsLogin = it.needsLogin || auth) else it }
+                update { if (it.email == snap.email) it.copy(lastError = msg, needsLogin = it.needsLogin || auth) else it }
                 return@withLock if (auth) SyncResult.NeedsLogin else SyncResult.Failed(msg)
             }
             val server = m.objs("entries").mapNotNull { Sheet.entryOf(it) }
@@ -130,7 +133,7 @@ class Repo private constructor(private val ctx: Context) {
             val from = m.str("from")?.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             update { cur ->
                 // logged out or switched person while this was running: leave the new state alone
-                if (cur.name != snap.name || cur.url != snap.url) cur
+                if (cur.email != snap.email) cur
                 else Sync.merge(cur, sent, server, from, rejected, System.currentTimeMillis())
             }
             SyncResult.Done

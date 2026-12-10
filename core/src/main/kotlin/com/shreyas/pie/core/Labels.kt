@@ -5,6 +5,25 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Email addresses: what counts as one, and the friendly name taken from it. */
+object Emails {
+    /** Small letters, no spaces. */
+    fun clean(raw: String): String = raw.filterNot { it.isWhitespace() }.lowercase()
+
+    /** Same rule as the server: name@place.tld, and none of / : ? * [ ] ' (the email also names a tab). */
+    fun valid(email: String): Boolean =
+        email.length in 6..80 &&
+            Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(email) &&
+            email.none { it in "[]*?/\\:'\"!,;<>()" }
+
+    /** "shreyas.jadhav99@gmail.com" -> "Shreyas" (for "Hi, Shreyas"). */
+    fun firstName(email: String): String {
+        val local = email.substringBefore("@")
+        val word = local.split('.', '_', '-', '+').firstOrNull { w -> w.any { it.isLetter() } }?.filter { it.isLetter() }.orEmpty()
+        return if (word.isEmpty()) local else word.replaceFirstChar { it.uppercaseChar() }
+    }
+}
+
 /** The words the screens show, kept here so they can be checked. */
 object Labels {
     private val DAY = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)

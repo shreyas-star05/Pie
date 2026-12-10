@@ -7,6 +7,13 @@ plugins {
 // Every GitHub build gets the next number, so a new APK always installs as an update.
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+// The family Sheet's web-app link (ends in /exec), built into the app so nobody ever types it.
+val pieProps = java.util.Properties().apply {
+    val f = rootProject.file("pie.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val sheetUrl: String = pieProps.getProperty("sheetUrl", "").trim()
+
 android {
     namespace = "com.shreyas.pie"
     compileSdk = 36
@@ -32,12 +39,15 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("String", "SHEET_URL", "\"$sheetUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("pie")
         }
         debug {
+            // the emulator test's stand-in server on the computer running the emulator
+            buildConfigField("String", "SHEET_URL", "\"http://10.0.2.2:8080/exec\"")
             signingConfig = signingConfigs.getByName("pie")
         }
     }

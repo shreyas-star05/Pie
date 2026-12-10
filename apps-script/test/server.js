@@ -1,7 +1,7 @@
 // A local stand-in for the Sheet, for the emulator test (the emulator reaches this computer at 10.0.2.2):
 // the REAL apps-script/Code.gs running on in-memory Sheets, answering the way Apps Script does
 // (POST -> 302 redirect -> GET the result), so the app's redirect handling is exercised too.
-// Debug: GET /debug/sheet (every tab as JSON), POST /debug/reset, POST /debug/password {name, password},
+// Debug: GET /debug/sheet (every tab as JSON), POST /debug/reset, POST /debug/password {email, password},
 // POST /debug/cell {tab, id, column, value}, POST /debug/row {tab, values}.
 // Run: node apps-script/test/server.js [port]
 'use strict';
@@ -46,7 +46,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/exec' && req.method === 'POST') {
       const parsed = JSON.parse(body || '{}');
-      calls.push({ action: parsed.action, name: parsed.name, ops: (parsed.ops || []).length });
+      calls.push({ action: parsed.action, email: parsed.email, ops: (parsed.ops || []).length });
       const out = env.post(parsed);
       const id = crypto.randomUUID();
       results.set(id, out);
@@ -62,7 +62,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/debug/password' && req.method === 'POST') {
       const people = env.ss.getSheetByName('People');
       const rows = people.rows();
-      const i = rows.findIndex((r, k) => k > 0 && String(r[0]).toLowerCase() === String(b.name).toLowerCase());
+      const i = rows.findIndex((r, k) => k > 0 && String(r[0]).toLowerCase() === String(b.email).toLowerCase());
       if (i < 1) return send(res, 404, { ok: false, error: 'no such person' });
       people.put(i + 1, 2, b.password);
       return send(res, 200, { ok: true });

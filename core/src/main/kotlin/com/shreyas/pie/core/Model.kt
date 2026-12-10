@@ -40,9 +40,8 @@ data class Category(val name: String, val emoji: String)
 
 /** Everything the app keeps on the phone, saved as one JSON file. */
 data class PieData(
-    val url: String = "",
-    val sheetName: String = "",
-    val name: String = "",
+    /** The signed-in person's email (small letters); empty when signed out. */
+    val email: String = "",
     val password: String = "",
     val entries: List<Entry> = emptyList(),
     val pending: List<Op> = emptyList(),
@@ -57,11 +56,11 @@ data class PieData(
     val reminderMinute: Int = 21 * 60 + 30,
     val lastSyncAt: Long = 0,
     val lastError: String? = null,
-    /** The Sheet refused the name or password (changed in the Sheet?): ask to log in again, keep everything. */
+    /** The server refused the email or password (changed by the owner?): ask to log in again, keep everything. */
     val needsLogin: Boolean = false,
     val askedNotifications: Boolean = false,
 ) {
-    val loggedIn: Boolean get() = url.isNotEmpty() && name.isNotEmpty()
+    val loggedIn: Boolean get() = email.isNotEmpty()
 
     fun cats(kind: Kind): List<Category> = if (kind == Kind.INCOME) incomeCats else expenseCats
 
@@ -84,7 +83,7 @@ data class PieData(
     fun toJson(): String = Json.write(
         mapOf(
             "v" to 1,
-            "url" to url, "sheetName" to sheetName, "name" to name, "password" to password,
+            "email" to email, "password" to password,
             "entries" to entries.map { Store.entry(it) },
             "pending" to pending.map { Store.op(it) },
             "nextSeq" to nextSeq,
@@ -109,10 +108,9 @@ data class PieData(
             @Suppress("UNCHECKED_CAST")
             val last = (m["lastPaidVia"] as? Map<String, Any?>)?.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }?.toMap() ?: emptyMap()
             return PieData(
-                url = m.str("url").orEmpty(),
-                sheetName = m.str("sheetName").orEmpty(),
-                name = m.str("name").orEmpty(),
-                password = m.str("password").orEmpty(),
+                // files from the first build (name instead of email) start signed out
+                email = m.str("email").orEmpty(),
+                password = if (m.str("email").isNullOrEmpty()) "" else m.str("password").orEmpty(),
                 entries = m.objs("entries").mapNotNull { Store.entryOf(it) },
                 pending = m.objs("pending").mapNotNull { Store.opOf(it) },
                 nextSeq = m.lng("nextSeq") ?: 1,

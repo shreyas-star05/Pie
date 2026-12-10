@@ -98,16 +98,16 @@ fun SmallChip(text: String, highlighted: Boolean, tag: String, modifier: Modifie
     )
 }
 
-/** "✓ In Sheet", "⏳ 2 to upload", "⚠ Offline": tap to sync now. */
+/** "✓ Synced", "⏳ 2 to upload", "⚠ Log in": tap to sync now. */
 @Composable
 fun SyncBadge(vm: PieVm, data: PieData, syncing: Boolean) {
     val n = data.pending.size
     val (text, color) = when {
-        syncing -> "Saving…" to MaterialTheme.colorScheme.onSurfaceVariant
+        syncing -> "Syncing…" to MaterialTheme.colorScheme.onSurfaceVariant
         data.needsLogin -> "⚠ Log in" to MaterialTheme.colorScheme.error
         data.pending.any { it.error != null } -> "⚠ Check" to MaterialTheme.colorScheme.error
         n > 0 -> "⏳ $n to upload" to PieColors.warn
-        data.lastSyncAt > 0 -> "✓ In Sheet" to PieColors.income
+        data.lastSyncAt > 0 -> "✓ Synced" to PieColors.income
         else -> "" to Color.Transparent
     }
     if (text.isEmpty()) return
@@ -120,7 +120,7 @@ fun SyncBadge(vm: PieVm, data: PieData, syncing: Boolean) {
     )
 }
 
-/** Shown when the Sheet no longer takes the saved name or password. Nothing is lost meanwhile. */
+/** Shown when the server no longer takes the saved password. Nothing is lost meanwhile. */
 @Composable
 fun LoginBanner(vm: PieVm) {
     Row(
@@ -129,7 +129,7 @@ fun LoginBanner(vm: PieVm) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "The Sheet did not accept your password (was it changed?). Your entries are safe on the phone.",
+            "Your Pie password was changed. Log in again; your entries are safe on the phone.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )

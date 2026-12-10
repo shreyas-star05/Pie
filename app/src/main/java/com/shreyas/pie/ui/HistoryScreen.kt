@@ -63,7 +63,7 @@ fun HistoryScreen(vm: PieVm, data: PieData, syncing: Boolean) {
         Header("History", onBack = { vm.tab = Tab.ADD }) {
             IconButton(onClick = { vm.syncSoon(feedback = true) }, modifier = Modifier.testTag("refresh")) {
                 if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Filled.Refresh, contentDescription = "Get the latest from the Sheet")
+                else Icon(Icons.Filled.Refresh, contentDescription = "Sync now")
             }
         }
         if (data.needsLogin) LoginBanner(vm)
@@ -129,7 +129,7 @@ private fun Total(label: String, value: String, color: Color, tag: String, modif
 private fun StatusLine(data: PieData, syncing: Boolean) {
     val n = data.pending.size
     val text = when {
-        syncing -> "Talking to the Sheet…"
+        syncing -> "Syncing…"
         data.needsLogin -> if (n > 0) "$n waiting to upload" else null
         n > 0 && data.lastError != null -> "$n waiting to upload: ${data.lastError}"
         n > 0 -> "$n waiting to upload"
@@ -180,7 +180,7 @@ private fun EntryRow(e: Entry, data: PieData, onClick: () -> Unit) {
                 color = PieColors.of(e.kind),
             )
             when {
-                failed != null -> Text("⚠ not in Sheet", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                failed != null -> Text("⚠ not saved online", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 pending -> Text("⏳ uploading", fontSize = 11.sp, color = PieColors.warn, modifier = Modifier.testTag("pending:" + e.id))
             }
         }

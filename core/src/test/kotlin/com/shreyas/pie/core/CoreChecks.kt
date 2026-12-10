@@ -69,7 +69,7 @@ object CoreChecks {
         },
         "phone file round trip" to {
             val d = PieData(
-                url = "https://script.google.com/macros/s/x/exec", sheetName = "Pie", name = "Shreyas", password = "0123",
+                email = "shreyas@gmail.com", password = "0123",
                 entries = listOf(e("a"), e("b", 50_000_50, kind = Kind.INCOME, cat = "Salary").copy(note = "Dec \"bonus\"\nline")),
                 pending = listOf(Op(3, "b", false, e("b")), Op(4, "z", true, error = "bad date")), nextSeq = 5,
                 expenseCats = Defaults.EXPENSE + Category("Chai", "☕"), paidVia = listOf("UPI", "Octane card"),
@@ -78,6 +78,8 @@ object CoreChecks {
             )
             eq(PieData.fromJson(d.toJson()), d, "same after saving and loading")
             eq(PieData.fromJson("{}"), PieData(), "empty file gives defaults")
+            val old = PieData.fromJson("{\"url\":\"https://x/exec\",\"name\":\"Shreyas\",\"password\":\"0123\"}")
+            yes(!old.loggedIn && old.password.isEmpty(), "a first-build file (name, no email) starts signed out")
         },
         "what is sent to the Sheet comes back the same" to {
             val x = e("w", 125050).copy(note = "for Piyu", time = "21:05", loggedAt = 1_765_000_000_000L)
@@ -186,6 +188,17 @@ object CoreChecks {
             eq(Labels.detail(e("s").copy(note = "DMart")), "UPI · 6:40 AM · DMart", "detail")
             eq(Labels.today(listOf(e("a"), e("b", 5000), e("c", 100, day.minusDays(1))), day), "Today: spent ₹1,300 · 2 entries", "today line")
             eq(Labels.today(emptyList(), day), "Nothing logged today yet", "nothing today")
+        },
+        "emails" to {
+            eq(Emails.clean(" Vandana.Jadhav@Gmail.COM "), "vandana.jadhav@gmail.com", "clean")
+            for (ok in listOf("a@b.co", "shreyas@gmail.com", "x.y+pie@company.co.in")) yes(Emails.valid(ok), "valid $ok")
+            for (bad in listOf("shreyas", "a@b", "@gmail.com", "mom/dad@x.com", "o'brien@x.com", "a[b@x.com", "x".repeat(80) + "@g.com", ""))
+                yes(!Emails.valid(bad), "invalid $bad")
+            eq(Emails.firstName("shreyas.jadhav99@gmail.com"), "Shreyas", "first name")
+            eq(Emails.firstName("piyu_j@gmail.com"), "Piyu", "underscore")
+            eq(Emails.firstName("99acres@gmail.com"), "Acres", "letters only")
+            eq(Emails.firstName("1234@gmail.com"), "1234", "no letters")
+            eq(PieData(email = "a@b.co").loggedIn, true, "signed in"); eq(PieData().loggedIn, false, "signed out")
         },
         "defaults" to {
             eq(Defaults.EXPENSE.map { it.name.lowercase() }.distinct().size, Defaults.EXPENSE.size, "unique expense names")

@@ -12,19 +12,20 @@ Google Sheet: one tab per person, plus an **All** tab with everyone together for
    - Execute as: **Me**
    - Who has access: **Anyone**
    - Press **Deploy**.
-4. Google asks for permission. Press **Authorize access**, pick your account, then **Advanced > Go to Pie (unsafe) > Allow**.
+4. Google asks for permission. Press **Authorize access**, pick your account, then **Advanced > Go to … (unsafe) > Allow**.
    The script only asks to edit this one Sheet: no Drive, Gmail or outside websites.
-5. Copy the **Web app URL**. It ends in `/exec`. This is the link every phone needs.
+5. Copy the **Web app URL** (it ends in `/exec`) into `pie.properties` as `sheetUrl=...` and push.
+   GitHub builds a `Pie.apk` with the link inside, so nobody ever types it.
 
 To check it works, open that link in a browser: it should show `{"ok":true,"app":"pie",...}`.
 
 ## 2. On each phone
 
-1. Download `Pie.apk` from the latest release on the phone and open it to install.
-2. Open Pie, paste the link and press **Connect**.
-3. Type the name and a password, press **Continue**, then **Yes, make my page**.
-   Their tab appears in the Sheet, and their password goes into the **People** tab, so you can help if they forget.
-   Use a password only for Pie, never a bank or UPI PIN.
+1. Install `Pie.apk` from the latest release.
+2. Type an email and a new password just for Pie, press **Continue**, then **Yes, make it**.
+
+That is all anyone sees. Their tab (named by their email) appears in the Sheet, and their email and
+password go into the **People** tab, so you can help if they forget.
 
 Long-press the Pie icon for **Add expense**, **Add income** and **History**. Settings can also put an
 "Add expense" icon on the home screen.
@@ -33,9 +34,9 @@ Long-press the Pie icon for **Add expense**, **Add income** and **History**. Set
 
 | Tab | What is in it |
 | --- | --- |
-| People | Name, Password, Joined, Last sync, App version |
+| People | Email, Password, Joined, Last sync, App version |
 | All | Everyone's entries, newest first (a formula: don't type in it) |
-| *name* | Date, Time, Type, Amount, Category, Paid via, Note, Person, Logged at, ID |
+| *email* | Date, Time, Type, Amount, Category, Paid via, Note, Person, Logged at, ID |
 
 - You can fix a row right in the Sheet: the phone picks up the change on its next sync.
 - A row typed into a person's tab by hand gets an ID and shows up on their phone too.
@@ -47,7 +48,7 @@ Long-press the Pie icon for **Add expense**, **Add income** and **History**. Set
 ## Updating the script later
 
 **Deploy > Manage deployments**, the pencil, **Version: New version**, **Deploy**. The link stays the same,
-so the phones need nothing.
+so the phones need nothing. (A brand-new deployment gets a new link, which means a new APK.)
 
 ## Getting the numbers right
 

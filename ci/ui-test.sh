@@ -20,7 +20,7 @@ adb install -r "$TEST"
 curl -s http://127.0.0.1:8080/exec | tee ui-out/server-up.txt
 run() { adb shell am instrument -w -r -e class "com.shreyas.pie.PieFlowTest#$1" "$RUNNER" | tee -a ui-out/instrument.txt; }
 
-run a_firstRunMakesMyPageInTheSheet
+run a_firstRunIsJustEmailAndPassword
 run b_expenseShowsWordsAndReadsBackBeforeSaving
 run c_calculatorAndABigIncomeGetsASecondLook
 run d_aDoubleTapIsCaught

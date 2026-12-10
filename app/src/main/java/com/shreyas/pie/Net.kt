@@ -7,17 +7,17 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 
-/** The link was reached but is not a working Pie Sheet: retrying will not help, the link needs fixing. */
+/** The server link is missing or not a working Pie server: retrying will not help, a new build is needed. */
 class SheetLinkError(msg: String) : IOException(msg)
 
-/** Talks to the Sheet script. One JSON request in, one JSON answer out. */
+/** Talks to the Sheet's script (the "server"). One JSON request in, one JSON answer out. */
 interface Backend {
-    /** Blocking. Throws IOException when the Sheet cannot be reached or answers with something unreadable. */
+    /** Blocking. Throws IOException when the server cannot be reached or answers with something unreadable. */
     fun call(url: String, body: Map<String, Any?>): JMap
 }
 
 object HttpBackend : Backend {
-    /** Lets the emulator test use its plain-http stand-in for the Sheet. Never set in the app itself. */
+    /** Lets the emulator test use its plain-http stand-in server. Never set in the app itself. */
     @Volatile var allowHttp = false
 
     /** The emulator test switches this on to act out having no internet. */
@@ -26,7 +26,7 @@ object HttpBackend : Backend {
     override fun call(url: String, body: Map<String, Any?>): JMap {
         if (forceOffline) throw IOException("No internet connection.")
         val ok = url.startsWith("https://") || (allowHttp && url.startsWith("http://"))
-        if (!ok) throw SheetLinkError("The Sheet link must start with https://")
+        if (!ok) throw SheetLinkError("This copy of Pie is not set up yet. Ask the person who gave you Pie for the latest one.")
         val payload = Json.write(body)
         // Google's script servers now and then sit on a request; every Pie request is safe to repeat.
         var (code, text) = withRetry { post(url, payload) }
@@ -39,15 +39,15 @@ object HttpBackend : Backend {
             text = r.second
             hops++
         }
-        if (code == 404) throw SheetLinkError("That Sheet link was not found. Copy the web app link again (it ends in /exec).")
-        if (code == 401 || code == 403) throw SheetLinkError("Google refused the link. In Apps Script: Deploy > Manage deployments, \"Who has access\" must be \"Anyone\".")
-        if (code !in 200..299) throw IOException("The Sheet answered with error $code. Pie will try again.")
+        if (code == 404) throw SheetLinkError("Pie's server link is not working (not found). Ask the person who gave you Pie.")
+        if (code == 401 || code == 403) throw SheetLinkError("Pie's server is not open to the app. Ask the person who gave you Pie.")
+        if (code !in 200..299) throw IOException("The server had a problem (error $code). Pie will try again.")
         val t = text.trimStart()
-        if (!t.startsWith("{")) throw SheetLinkError("That link did not answer like a Pie Sheet. Check it ends in /exec and \"Who has access\" is \"Anyone\".")
+        if (!t.startsWith("{")) throw SheetLinkError("Pie's server answered strangely. Ask the person who gave you Pie.")
         return try {
             Json.parseObj(t)
         } catch (e: IllegalArgumentException) {
-            throw IOException("The Sheet's answer was cut off. Pie will try again.")
+            throw IOException("The server's answer was cut off. Pie will try again.")
         }
     }
 
@@ -59,10 +59,10 @@ object HttpBackend : Backend {
             } catch (e: SocketTimeoutException) {
                 last = e
             } catch (e: IOException) {
-                throw IOException("No internet connection, or Google could not be reached.", e)
+                throw IOException("No internet connection.", e)
             }
         }
-        throw IOException("The Sheet took too long to answer. Your entries are safe on the phone and will go up later.", last)
+        throw IOException("The server took too long. Your entries are safe on the phone and will go up later.", last)
     }
 
     private fun post(url: String, body: String): Pair<Int, String> {
@@ -102,14 +102,4 @@ object HttpBackend : Backend {
         val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         return code to text
     }
-}
-
-/** Tidies a pasted Sheet link: spaces and anything after /exec are dropped. Null when it is clearly not one. */
-fun cleanSheetLink(raw: String): String? {
-    val s = raw.trim().replace(" ", "")
-    if (s.isEmpty()) return null
-    val i = s.indexOf("/exec")
-    val cut = if (i >= 0) s.substring(0, i + 5) else s
-    if (!cut.startsWith("https://") && !(HttpBackend.allowHttp && cut.startsWith("http://"))) return null
-    return cut
 }

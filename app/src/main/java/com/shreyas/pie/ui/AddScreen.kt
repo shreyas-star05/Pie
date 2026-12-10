@@ -58,6 +58,7 @@ import com.shreyas.pie.PieVm
 import com.shreyas.pie.Tab
 import com.shreyas.pie.core.Category
 import com.shreyas.pie.core.Defaults
+import com.shreyas.pie.core.Emails
 import com.shreyas.pie.core.Expr
 import com.shreyas.pie.core.Kind
 import com.shreyas.pie.core.Labels
@@ -72,7 +73,7 @@ fun AddScreen(vm: PieVm, data: PieData, syncing: Boolean) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 2.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Hi, ${data.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("hello"))
+                Text("Hi, ${Emails.firstName(data.email)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("hello"))
                 Text(Labels.today(data.entries, LocalDate.now()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("todayLine"))
             }
             SyncBadge(vm, data, syncing)
@@ -97,7 +98,7 @@ fun EditScreen(vm: PieVm, data: PieData, f: Form) {
                 Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
             }
         }
-        f.editing?.let { e -> data.failed(e.id)?.let { WarnLine("The Sheet refused this entry ($it). Fix it and save, or delete it.") } }
+        f.editing?.let { e -> data.failed(e.id)?.let { WarnLine("This entry couldn't be saved online ($it). Fix it and save, or delete it.") } }
         EntryForm(vm, data, f, editing = true)
     }
 }

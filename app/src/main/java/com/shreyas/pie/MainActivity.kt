@@ -87,7 +87,7 @@ fun PieRoot(vm: PieVm) {
     val scope = rememberCoroutineScope()
 
     // a message about one person's entry never stays up for the next person
-    LaunchedEffect(data.name) { host.currentSnackbarData?.dismiss() }
+    LaunchedEffect(data.email) { host.currentSnackbarData?.dismiss() }
 
     LaunchedEffect(Unit) {
         vm.snacks.collect { s ->
@@ -102,7 +102,7 @@ fun PieRoot(vm: PieVm) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val editing = vm.edit
         when {
-            !data.loggedIn -> SetupScreen(vm, data)
+            !data.loggedIn -> SetupScreen(vm)
             editing != null -> EditScreen(vm, data, editing)
             vm.tab == Tab.HISTORY -> HistoryScreen(vm, data, syncing)
             vm.tab == Tab.SETTINGS -> SettingsScreen(vm, data, syncing)
@@ -124,10 +124,6 @@ fun PieRoot(vm: PieVm) {
 
     BackHandler(enabled = data.loggedIn && (vm.edit != null || vm.tab != Tab.ADD)) {
         if (vm.edit != null) vm.edit = null else vm.tab = Tab.ADD
-    }
-    BackHandler(enabled = !data.loggedIn && vm.changingLink && data.url.isNotEmpty()) {
-        vm.changingLink = false
-        vm.linkText = data.url
     }
 }
 

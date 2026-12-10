@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.shreyas.pie.core.BIG_AMOUNT_PAISE
 import com.shreyas.pie.core.Category
 import com.shreyas.pie.core.Defaults
+import com.shreyas.pie.core.Emails
 import com.shreyas.pie.core.Entry
 import com.shreyas.pie.core.Expr
 import com.shreyas.pie.core.Kind
@@ -50,7 +51,7 @@ sealed class Ask {
     data class Big(val paise: Long, val editing: Boolean) : Ask()
     data class Twin(val twin: Entry, val editing: Boolean) : Ask()
     data class Delete(val entry: Entry) : Ask()
-    data class Create(val name: String) : Ask()
+    data class Create(val email: String) : Ask()
     object Logout : Ask()
 }
 
@@ -67,11 +68,9 @@ class PieVm(app: Application) : AndroidViewModel(app) {
     var ask by mutableStateOf<Ask?>(null)
     var reloginOpen by mutableStateOf(false)
 
-    // setup
-    var linkText by mutableStateOf(data.value.url)
-    var nameText by mutableStateOf("")
+    // sign-in
+    var emailText by mutableStateOf("")
     var passwordText by mutableStateOf("")
-    var changingLink by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var setupError by mutableStateOf<String?>(null)
 
@@ -152,13 +151,13 @@ class PieVm(app: Application) : AndroidViewModel(app) {
             loggedAt = orig?.loggedAt ?: now,
         )
         ask = null
-        val who = data.value.name
+        val who = data.value.email
         if (editing) edit = null
         else form = freshForm(f.kind).copy(paidVia = f.paidVia, whenAt = f.whenAt)   // a picked day stays for the next entry
         viewModelScope.launch {
             repo.update { Sync.save(it, e).copy(lastPaidVia = it.lastPaidVia + (e.kind.label to e.paidVia)) }
             if (editing) snacks.tryEmit(Snack("Changes saved · ${Money.format(e.paise)} · ${e.category}"))
-            else snacks.tryEmit(Snack(Labels.saved(e)) { if (data.value.name == who) removeQuietly(e.id) })
+            else snacks.tryEmit(Snack(Labels.saved(e)) { if (data.value.email == who) removeQuietly(e.id) })
             syncSoon()
         }
     }
@@ -179,10 +178,10 @@ class PieVm(app: Application) : AndroidViewModel(app) {
     fun confirmDelete(e: Entry) {
         ask = null
         edit = null
-        val who = data.value.name
+        val who = data.value.email
         viewModelScope.launch {
             repo.update { Sync.delete(it, e.id) }
-            snacks.tryEmit(Snack("Deleted ${Money.format(e.paise)} · ${e.category}") { if (data.value.name == who) restore(e) })
+            snacks.tryEmit(Snack("Deleted ${Money.format(e.paise)} · ${e.category}") { if (data.value.email == who) restore(e) })
             syncSoon()
         }
     }
@@ -196,7 +195,7 @@ class PieVm(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ syncing
 
-    /** Sends queued changes and pulls the Sheet. If the phone is offline, a background job finishes the upload later. */
+    /** Sends queued changes and pulls the latest. If the phone is offline, a background job finishes the upload later. */
     fun syncSoon(feedback: Boolean = false) {
         if (syncJob?.isActive == true) {
             again = true
@@ -209,13 +208,13 @@ class PieVm(app: Application) : AndroidViewModel(app) {
                 if (r !is SyncResult.Done) {
                     if (data.value.pending.isNotEmpty()) SyncWorker.enqueue(getApplication<Application>())
                     if (feedback) when (r) {
-                        is SyncResult.Offline -> snacks.tryEmit(Snack("Could not reach the Sheet. Entries are safe on the phone and will go up later."))
+                        is SyncResult.Offline -> snacks.tryEmit(Snack("Couldn't sync: ${r.message} Entries are safe on the phone."))
                         is SyncResult.Failed -> snacks.tryEmit(Snack(r.message))
                         else -> {}
                     }
                     break
                 }
-                if (feedback && !again) snacks.tryEmit(Snack("Up to date with the Sheet"))
+                if (feedback && !again) snacks.tryEmit(Snack("All synced"))
             } while (again)
         }
     }
@@ -235,65 +234,34 @@ class PieVm(app: Application) : AndroidViewModel(app) {
         lastSeen = System.currentTimeMillis()
     }
 
-    // ------------------------------------------------------------------ setup and login
+    // ------------------------------------------------------------------ sign-in
 
-    fun connect() {
-        val raw = linkText.trim()
-        if (raw.contains("/macros/") && raw.substringBefore("?").endsWith("/dev")) {
-            setupError = "That is the test link (it ends in /dev). In Apps Script use Deploy > Manage deployments and copy the Web app link that ends in /exec."
-            return
-        }
-        val url = cleanSheetLink(raw)
-        if (url == null) {
-            setupError = "Paste the link that starts with https://script.google.com and ends in /exec."
-            return
-        }
-        busy = true
-        setupError = null
-        viewModelScope.launch {
-            when (val a = repo.ask(url, mapOf("action" to "ping"))) {
-                is Answer.Ok ->
-                    if (a.m.str("app") != "pie") setupError = "That link works, but it is not the Pie script. Check you copied the right one."
-                    else {
-                        repo.update { it.copy(url = url, sheetName = a.m.str("sheet").orEmpty()) }
-                        linkText = url
-                        changingLink = false
-                    }
-                is Answer.No -> setupError = a.message
-                is Answer.Unreachable -> setupError = a.message
-            }
-            busy = false
-        }
-    }
-
-    private fun typedName() = nameText.trim().replace(Regex("\\s+"), " ")
-
-    /** Logs in; if nobody has that name yet, asks before making a new page in the Sheet. */
+    /** Signs in; if the email has no account yet, asks before making one. */
     fun join() {
-        val name = typedName()
+        val email = Emails.clean(emailText)
         val pw = passwordText
-        if (name.length < 2) { setupError = "Type your name."; return }
-        if (pw.length < 4) { setupError = "The password needs at least 4 characters."; return }
+        if (!Emails.valid(email)) { setupError = "Type your full email address, like name@gmail.com."; return }
+        if (pw.length < 4) { setupError = "Make the password at least 4 characters."; return }
         busy = true
         setupError = null
         viewModelScope.launch {
-            when (val a = repo.ask(data.value.url, mapOf("action" to "login", "name" to name, "password" to pw))) {
-                is Answer.Ok -> loggedIn(a.m.str("name") ?: name, pw)
-                is Answer.No -> if (a.code == "no_user") ask = Ask.Create(name) else setupError = a.message
+            when (val a = repo.ask(mapOf("action" to "login", "email" to email, "password" to pw))) {
+                is Answer.Ok -> signedIn(a.m.str("email") ?: email, pw)
+                is Answer.No -> if (a.code == "no_user") ask = Ask.Create(email) else setupError = a.message
                 is Answer.Unreachable -> setupError = a.message
             }
             busy = false
         }
     }
 
-    fun create(name: String) {
+    fun create(email: String) {
         ask = null
         busy = true
         setupError = null
         val pw = passwordText
         viewModelScope.launch {
-            when (val a = repo.ask(data.value.url, mapOf("action" to "register", "name" to name, "password" to pw))) {
-                is Answer.Ok -> loggedIn(a.m.str("name") ?: name, pw)
+            when (val a = repo.ask(mapOf("action" to "register", "email" to email, "password" to pw))) {
+                is Answer.Ok -> signedIn(a.m.str("email") ?: email, pw)
                 is Answer.No -> setupError = a.message
                 is Answer.Unreachable -> setupError = a.message
             }
@@ -301,16 +269,16 @@ class PieVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun loggedIn(name: String, pw: String) {
+    private suspend fun signedIn(email: String, pw: String) {
         repo.update {
-            val same = it.name.equals(name, ignoreCase = true)
+            val same = it.email == email
             it.copy(
-                name = name, password = pw, needsLogin = false, lastError = null,
+                email = email, password = pw, needsLogin = false, lastError = null,
                 entries = if (same) it.entries else emptyList(),
                 pending = if (same) it.pending else emptyList(),
             )
         }
-        nameText = ""
+        emailText = ""
         passwordText = ""
         tab = Tab.ADD
         edit = null
@@ -319,14 +287,15 @@ class PieVm(app: Application) : AndroidViewModel(app) {
         syncSoon()
     }
 
-    /** The Sheet stopped taking the saved password (changed in the Sheet?): log in again, keeping every entry. */
-    fun relogin(name: String, pw: String) {
+    /** The password was changed by the owner: sign in again, keeping every entry on the phone. */
+    fun relogin(rawEmail: String, pw: String) {
+        val email = Emails.clean(rawEmail)
         busy = true
         setupError = null
         viewModelScope.launch {
-            when (val a = repo.ask(data.value.url, mapOf("action" to "login", "name" to name.trim(), "password" to pw))) {
+            when (val a = repo.ask(mapOf("action" to "login", "email" to email, "password" to pw))) {
                 is Answer.Ok -> {
-                    repo.update { it.copy(name = a.m.str("name") ?: name.trim(), password = pw, needsLogin = false, lastError = null) }
+                    repo.update { it.copy(email = a.m.str("email") ?: email, password = pw, needsLogin = false, lastError = null) }
                     reloginOpen = false
                     syncSoon()
                 }
@@ -341,7 +310,7 @@ class PieVm(app: Application) : AndroidViewModel(app) {
         ask = null
         viewModelScope.launch {
             repo.update {
-                it.copy(name = "", password = "", entries = emptyList(), pending = emptyList(), lastSyncAt = 0, lastError = null, needsLogin = false)
+                it.copy(email = "", password = "", entries = emptyList(), pending = emptyList(), lastSyncAt = 0, lastError = null, needsLogin = false)
             }
             Reminder.schedule(getApplication<Application>(), data.value)
             tab = Tab.ADD

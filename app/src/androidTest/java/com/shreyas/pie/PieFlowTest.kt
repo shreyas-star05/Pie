@@ -113,6 +113,13 @@ class PieFlowTest {
     private fun tab(name: String): List<JSONObject> =
         sheet().getJSONObject("tabs").optJSONArray(name)?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
 
+    /** Nobody using Pie ever sees anything about a Sheet. */
+    private fun noSheetWords() {
+        settle(200)
+        val hits = rule.onAllNodesWithText("sheet", substring = true, ignoreCase = true).fetchSemanticsNodes()
+        assertTrue("the word Sheet is on screen", hits.isEmpty())
+    }
+
     private fun listTo(rowTag: String) {
         runCatching { tag("historyList").performScrollToNode(hasTestTag(rowTag)) }
         settle(200)
@@ -121,28 +128,33 @@ class PieFlowTest {
     // ------------------------------------------------------------------ flows
 
     @Test
-    fun a_firstRunMakesMyPageInTheSheet() {
+    fun a_firstRunIsJustEmailAndPassword() {
         http("/debug/reset", "{}")
-        waitTag("link")
-        shot("01-welcome")
-        type("link", "$HOST/exec")
-        press("connect")
-        waitTag("name")
-        shot("02-connected")
-        type("name", "Shreyas")
+        waitTag("email")
+        assertFalse("no link to type", has("link"))
+        noSheetWords()
+        shot("01-sign-in")
+        type("email", "shreyas")
         type("password", "0123")
         press("continue")
+        waitText("Type your full email address")
+        type("email", "Shreyas@Gmail.com ")
+        shot("02-typed")
+        press("continue")
         waitTag("createYes")
-        shot("03-new-here")
+        tag("create:text").assertTextContains("Make a Pie account for shreyas@gmail.com?", substring = true)
+        noSheetWords()
+        shot("03-new-to-pie")
         press("createYes")
         waitTag("keypad", 30_000)
         waitSynced()
         val people = tab("People")
         assertEquals(1, people.size)
-        assertEquals("Shreyas", people[0].getString("Name"))
+        assertEquals(ME, people[0].getString("Email"))
         assertEquals("password kept exactly, leading zero too", "0123", people[0].getString("Password"))
-        assertEquals("Hi, Shreyas", vm.data.value.name.let { "Hi, $it" })
+        assertEquals(ME, vm.data.value.email)
         tag("hello").assertTextEquals("Hi, Shreyas")
+        noSheetWords()
         shot("04-add-screen")
     }
 
@@ -161,13 +173,13 @@ class PieFlowTest {
         waitText("Saved ₹1,250")
         shot("06-saved")
         waitSynced()
-        val rows = tab("Shreyas")
+        val rows = tab(ME)
         assertEquals(1, rows.size)
         assertEquals(1250.0, rows[0].getDouble("Amount"), 0.001)
         assertEquals("Groceries", rows[0].getString("Category"))
         assertEquals("UPI", rows[0].getString("Paid via"))
         assertEquals("Expense", rows[0].getString("Type"))
-        assertEquals("Shreyas", rows[0].getString("Person"))
+        assertEquals(ME, rows[0].getString("Person"))
         tag("amount").assertTextEquals("₹0")
         tag("todayLine").assertTextEquals("Today: spent ₹1,250 · 1 entry")
     }
@@ -192,7 +204,7 @@ class PieFlowTest {
         shot("07-big-amount-check")
         press("bigYes")
         waitSynced()
-        val rows = tab("Shreyas")
+        val rows = tab(ME)
         assertEquals(3, rows.size)
         val salary = rows.single { it.getString("Category") == "Salary" }
         assertEquals("Income", salary.getString("Type"))
@@ -219,7 +231,7 @@ class PieFlowTest {
         press("key:clear")
         tag("amount").assertTextEquals("₹0")
         waitSynced()
-        assertEquals(4, tab("Shreyas").size)
+        assertEquals(4, tab(ME).size)
     }
 
     @Test
@@ -228,6 +240,7 @@ class PieFlowTest {
         waitSynced()
         press("nav:history")
         waitTag("historyList")
+        noSheetWords()
         tag("totalSpent").assertTextEquals("₹1,665")
         tag("totalReceived").assertTextEquals("₹50,000")
         tag("totalLeft").assertTextEquals("₹48,335")
@@ -245,7 +258,7 @@ class PieFlowTest {
         press("save")
         waitText("Changes saved")
         waitSynced()
-        assertEquals(1300.0, tab("Shreyas").single { it.getString("ID") == big }.getDouble("Amount"), 0.001)
+        assertEquals(1300.0, tab(ME).single { it.getString("ID") == big }.getDouble("Amount"), 0.001)
 
         val milk = vm.data.value.entries.first { it.category == "Milk" }.id
         listTo("row:$milk")
@@ -256,7 +269,7 @@ class PieFlowTest {
         press("deleteYes")
         waitText("Deleted ₹165")
         waitSynced()
-        assertTrue(tab("Shreyas").none { it.getString("ID") == milk })
+        assertTrue(tab(ME).none { it.getString("ID") == milk })
         tag("totalSpent").assertTextEquals("₹1,550")
     }
 
@@ -279,11 +292,11 @@ class PieFlowTest {
         // the mark sits inside the row, which reads as one item, so look in the unmerged tree
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("pending:$fuel", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         shot("13-offline-history")
-        assertTrue(tab("Shreyas").none { it.getString("ID") == fuel })
+        assertTrue(tab(ME).none { it.getString("ID") == fuel })
         HttpBackend.forceOffline = false
         press("refresh")
         waitSynced()
-        assertEquals(99.0, tab("Shreyas").single { it.getString("ID") == fuel }.getDouble("Amount"), 0.001)
+        assertEquals(99.0, tab(ME).single { it.getString("ID") == fuel }.getDouble("Amount"), 0.001)
     }
 
     @Test
@@ -291,9 +304,9 @@ class PieFlowTest {
         waitTag("keypad")
         waitSynced()
         val fuel = vm.data.value.entries.first { it.category == "Fuel" }.id
-        http("/debug/cell", JSONObject(mapOf("tab" to "Shreyas", "id" to fuel, "column" to "Amount", "value" to 109)).toString())
+        http("/debug/cell", JSONObject(mapOf("tab" to ME, "id" to fuel, "column" to "Amount", "value" to 109)).toString())
         val row = JSONArray(listOf(LocalDate.now().toString(), "", "Expense", 40, "Tea", "Cash", "typed in the Sheet"))
-        http("/debug/row", JSONObject().put("tab", "Shreyas").put("values", row).toString())
+        http("/debug/row", JSONObject().put("tab", ME).put("values", row).toString())
         press("nav:history")
         press("refresh")
         waitSynced()
@@ -302,11 +315,14 @@ class PieFlowTest {
         assertEquals(4000L, vm.data.value.entries.first { it.category == "Tea" }.paise)
         shot("14-sheet-edits-show-up")
 
-        http("/debug/password", JSONObject(mapOf("name" to "Shreyas", "password" to "4321")).toString())
+        http("/debug/password", JSONObject(mapOf("email" to ME, "password" to "4321")).toString())
         press("refresh")
         waitTag("reloginOpen")
+        noSheetWords()
         shot("15-password-changed")
         press("reloginOpen")
+        waitTag("reloginEmail")
+        noSheetWords()
         type("reloginPassword", "1111")
         press("reloginGo")
         waitTag("reloginError")
@@ -323,12 +339,15 @@ class PieFlowTest {
         waitTag("keypad")
         press("nav:settings")
         waitTag("logout")
+        tag("me").assertTextEquals(ME)
+        noSheetWords()
         shot("16-settings")
         press("logout")
         waitTag("logoutYes")
+        noSheetWords()
         press("logoutYes")
-        waitTag("name")
-        type("name", "Dilip")
+        waitTag("email")
+        type("email", "dilip@gmail.com")
         type("password", "baba")
         press("continue")
         waitTag("createYes")
@@ -343,24 +362,25 @@ class PieFlowTest {
         waitSynced()
         val s = sheet()
         val order = s.getJSONArray("order").let { a -> (0 until a.length()).map { a.getString(it) } }
-        assertEquals(listOf("People", "All", "Shreyas", "Dilip"), order)
-        assertEquals(1, tab("Dilip").size)
-        assertTrue(s.getJSONObject("formulas").getJSONObject("All").getString("2,1").contains("{'Shreyas'!A2:J;'Dilip'!A2:J}"))
+        assertEquals(listOf("People", "All", ME, "dilip@gmail.com"), order)
+        assertEquals(1, tab("dilip@gmail.com").size)
+        assertEquals("dilip@gmail.com", tab("dilip@gmail.com")[0].getString("Person"))
+        assertTrue(s.getJSONObject("formulas").getJSONObject("All").getString("2,1").contains("{'shreyas@gmail.com'!A2:J;'dilip@gmail.com'!A2:J}"))
 
         press("nav:settings")
         press("logout")
         press("logoutYes")
-        waitTag("name")
-        type("name", "shreyas")
+        waitTag("email")
+        type("email", "shreyas@gmail.com")
         type("password", "0000")
         press("continue")
-        waitText("Wrong password for Shreyas")
+        waitText("Wrong password for shreyas@gmail.com")
         shot("17-wrong-password")
         type("password", "4321")
         press("continue")
         waitTag("keypad", 30_000)
         waitSynced()
-        assertEquals(tab("Shreyas").size, vm.data.value.entries.size)
+        assertEquals(tab(ME).size, vm.data.value.entries.size)
         assertTrue(vm.data.value.entries.none { it.category == "Medical" })
         press("nav:history")
         shot("18-shreyas-again")
@@ -386,7 +406,7 @@ class PieFlowTest {
     fun j_customCategoriesAndRestart() {
         waitTag("keypad")
         assertTrue(vm.data.value.loggedIn)
-        assertEquals("Shreyas", vm.data.value.name)
+        assertEquals(ME, vm.data.value.email)
         press("cat:new")
         waitTag("newCat:text")
         type("newCat:text", "Chai")
@@ -397,7 +417,7 @@ class PieFlowTest {
         press("save")
         waitText("Saved ₹20")
         waitSynced()
-        assertTrue(tab("Shreyas").any { it.getString("Category") == "Chai" && it.getDouble("Amount") == 20.0 })
+        assertTrue(tab(ME).any { it.getString("Category") == "Chai" && it.getDouble("Amount") == 20.0 })
         rule.activityRule.scenario.recreate()
         waitTag("keypad")
         assertTrue(vm.data.value.expenseCats.any { it.name == "Chai" })
@@ -408,6 +428,7 @@ class PieFlowTest {
 
     companion object {
         const val HOST = "http://10.0.2.2:8080"
+        const val ME = "shreyas@gmail.com"
 
         // before the rule opens the app, so even its first sync on opening can reach the local Sheet
         init {

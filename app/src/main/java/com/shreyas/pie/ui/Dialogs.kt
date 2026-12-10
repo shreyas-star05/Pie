@@ -46,22 +46,22 @@ fun AskDialogs(vm: PieVm, data: PieData) {
         )
         is Ask.Delete -> Question(
             title = "Delete this entry?",
-            body = "${Money.format(a.entry.paise)} · ${a.entry.category} on ${Labels.day(a.entry.date, LocalDate.now())}. It is removed from the Sheet too.",
+            body = "${Money.format(a.entry.paise)} · ${a.entry.category} on ${Labels.day(a.entry.date, LocalDate.now())}.",
             yes = "Delete", no = "Keep", tag = "delete",
             onYes = { vm.confirmDelete(a.entry) }, onNo = { vm.ask = null },
         )
         is Ask.Create -> Question(
-            title = "New here?",
-            body = "Nobody called ${a.name} is in this Sheet yet. Make a new page for ${a.name}?\n\nIf you joined before, check how you spelled your name.",
-            yes = "Yes, make my page", no = "Fix the name", tag = "create",
-            onYes = { vm.create(a.name) }, onNo = { vm.ask = null },
+            title = "New to Pie?",
+            body = "Make a Pie account for ${a.email}?\n\nAlready made one? Check the email for typos.",
+            yes = "Yes, make it", no = "Fix email", tag = "create",
+            onYes = { vm.create(a.email) }, onNo = { vm.ask = null },
         )
         Ask.Logout -> {
             val n = data.pending.size
             Question(
                 title = "Log out of Pie?",
-                body = if (n > 0) "$n ${if (n == 1) "entry has" else "entries have"} not reached the Sheet yet. Logging out now loses ${if (n == 1) "it" else "them"}. Connect to the internet first to keep ${if (n == 1) "it" else "them"}."
-                else "Your entries stay safe in the Sheet. Log in again any time with the same name and password.",
+                body = if (n > 0) "$n ${if (n == 1) "entry has" else "entries have"} not been saved online yet. Logging out now loses ${if (n == 1) "it" else "them"}. Get online first to keep ${if (n == 1) "it" else "them"}."
+                else "Your entries stay saved. Log in again any time with the same email and password.",
                 yes = if (n > 0) "Log out anyway" else "Log out", no = "Stay", tag = "logout",
                 onYes = { vm.logout() }, onNo = { vm.ask = null },
             )
@@ -80,18 +80,22 @@ private fun Question(title: String, body: String, yes: String, no: String, tag: 
     )
 }
 
-/** Log in again after the password was changed in the Sheet. Every entry stays on the phone meanwhile. */
+/** Log in again after the owner changed the password. Every entry stays on the phone meanwhile. */
 @Composable
 fun ReloginDialog(vm: PieVm, data: PieData) {
-    var name by remember { mutableStateOf(data.name) }
+    var email by remember { mutableStateOf(data.email) }
     var pw by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { vm.reloginOpen = false },
         title = { Text("Log in again") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The Sheet did not accept the saved password. Ask the Sheet's owner if it was changed.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("reloginName"))
+                Text("Your Pie password was changed. Type the new one. Ask the person who gave you Pie if you don't know it.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth().testTag("reloginEmail"),
+                )
                 OutlinedTextField(
                     value = pw, onValueChange = { pw = it }, label = { Text("Password") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -101,7 +105,7 @@ fun ReloginDialog(vm: PieVm, data: PieData) {
                 vm.setupError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("reloginError")) }
             }
         },
-        confirmButton = { TextButton(onClick = { vm.relogin(name, pw) }, enabled = !vm.busy, modifier = Modifier.testTag("reloginGo")) { Text("Log in") } },
+        confirmButton = { TextButton(onClick = { vm.relogin(email, pw) }, enabled = !vm.busy, modifier = Modifier.testTag("reloginGo")) { Text("Log in") } },
         dismissButton = { TextButton(onClick = { vm.reloginOpen = false }) { Text("Later") } },
     )
 }

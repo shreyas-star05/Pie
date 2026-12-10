@@ -2,7 +2,6 @@ package com.shreyas.pie.ui
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,12 +71,11 @@ fun SettingsScreen(vm: PieVm, data: PieData, syncing: Boolean) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Card("You") {
-                Text(data.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("me"))
-                Text("Sheet: ${data.sheetName.ifBlank { "connected" }}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(data.email, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("me"))
                 val status = when {
-                    syncing -> "Talking to the Sheet…"
+                    syncing -> "Syncing…"
                     data.pending.isNotEmpty() -> "${data.pending.size} waiting to upload"
-                    data.lastSyncAt > 0 -> "Everything is in the Sheet"
+                    data.lastSyncAt > 0 -> "Everything is saved"
                     else -> "Not synced yet"
                 }
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -157,11 +155,7 @@ fun SettingsScreen(vm: PieVm, data: PieData, syncing: Boolean) {
 
             Card("About") {
                 Text("Pie ${BuildConfig.VERSION_NAME}")
-                Text("Every entry goes to your family Google Sheet: one tab per person, plus an All tab.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("made by Shreyas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.google.com/spreadsheets/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }) { Text("Open Google Sheets") }
             }
             Gap(24)
         }

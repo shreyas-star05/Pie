@@ -58,7 +58,7 @@ object Sync {
     fun refusedMessage(d: PieData): String? {
         val bad = d.pending.filter { it.error != null }
         if (bad.isEmpty()) return null
-        return if (bad.size == 1) "1 entry could not be saved to the Sheet (${bad[0].error}). Open it to fix or delete it."
-        else "${bad.size} entries could not be saved to the Sheet. Open them to fix or delete them."
+        return if (bad.size == 1) "1 entry could not be saved online (${bad[0].error}). Open it to fix or delete it."
+        else "${bad.size} entries could not be saved online. Open them to fix or delete them."
     }
 }
