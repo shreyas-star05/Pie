@@ -1,0 +1,138 @@
+name: Build and test
+
+on:
+  push:
+    branches: [ main, 'wip/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test the Sheet script (Apps Script, on in-memory Sheets)
+        run: |
+          mkdir -p ci-out
+          set -o pipefail
+          node --test apps-script/test/run.js 2>&1 | tee ci-out/sheet-script-tests.txt
+
+      - name: Test the core, then build the APK
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew :core:test :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee ci-out/build-log.txt
+
+      - name: Name the files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Pie.apk
+          cp apps-script/Code.gs Pie-Sheet-script.gs
+          ls -la Pie.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pie
+          path: |
+            Pie.apk
+            Pie-Sheet-script.gs
+
+      - name: Publish build output to the ci-results-build branch
+        if: always()
+        run: |
+          find core/build/test-results -name '*.xml' -exec cp {} ci-out/ \; 2>/dev/null || true
+          cd ci-out
+          echo "run ${{ github.run_number }}, commit ${{ github.sha }}, job status ${{ job.status }}" > RUN.txt
+          git init -q -b ci-results-build
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "Build output for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-results-build
+
+      - name: Publish as a release (easy phone download)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Pie 1.0 build ${{ github.run_number }}
+          body: |
+            Pie.apk: open it on the phone to install, or to update over the old one (entries stay).
+            Pie-Sheet-script.gs: the script for the Google Sheet (paste it into Extensions > Apps Script).
+          files: |
+            Pie.apk
+            Pie-Sheet-script.gs
+
+  ui-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the app and its UI test, and run Android lint
+        run: |
+          chmod +x gradlew
+          mkdir -p ui-out
+          set -o pipefail
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon 2>&1 | tee ui-out/build-log.txt
+          cp app/build/lint.txt ui-out/lint.txt || true
+
+      - name: Free disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tap through Pie on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 3000M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash ci/ui-test.sh
+
+      - name: Publish the emulator output to the ci-results-ui branch
+        if: always()
+        run: |
+          mkdir -p ui-out
+          cd ui-out
+          echo "run ${{ github.run_number }}, commit ${{ github.sha }}, job status ${{ job.status }}" > RUN.txt
+          git init -q -b ci-results-ui
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "Emulator output for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-results-ui

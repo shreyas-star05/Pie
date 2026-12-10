@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FFFFF8F1</color>
+    <color name="pie_orange">#FFE07A2E</color>
+    <color name="pie_cream">#FFFFF3E3</color>
+    <color name="pie_brown">#FF5A2D0C</color>
+    <color name="sc_bg">#FFFFF3E3</color>
+</resources>

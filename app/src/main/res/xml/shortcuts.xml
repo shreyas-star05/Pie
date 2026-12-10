@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_sc_expense"
+        android:shortcutId="add_expense"
+        android:shortcutLongLabel="@string/sc_expense_long"
+        android:shortcutShortLabel="@string/sc_expense_short">
+        <intent
+            android:action="com.shreyas.pie.ADD_EXPENSE"
+            android:targetClass="com.shreyas.pie.MainActivity"
+            android:targetPackage="com.shreyas.pie" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_sc_income"
+        android:shortcutId="add_income"
+        android:shortcutLongLabel="@string/sc_income_long"
+        android:shortcutShortLabel="@string/sc_income_short">
+        <intent
+            android:action="com.shreyas.pie.ADD_INCOME"
+            android:targetClass="com.shreyas.pie.MainActivity"
+            android:targetPackage="com.shreyas.pie" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_sc_history"
+        android:shortcutId="history"
+        android:shortcutLongLabel="@string/sc_history_long"
+        android:shortcutShortLabel="@string/sc_history_short">
+        <intent
+            android:action="com.shreyas.pie.HISTORY"
+            android:targetClass="com.shreyas.pie.MainActivity"
+            android:targetPackage="com.shreyas.pie" />
+    </shortcut>
+</shortcuts>
