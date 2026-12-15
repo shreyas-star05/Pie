@@ -4,17 +4,28 @@
  * This script lives inside your Pie Google Sheet (Extensions > Apps Script) and is the only thing the
  * Pie app talks to. People sign in on their phone with an email and a password and never see this Sheet.
  * It keeps these tabs:
- *   People   one row per person: email, password (so you can help anyone who forgets), joined, last sync
+ *   People   one row per person: email, password (scrambled, see below), joined, last sync
  *   All      everyone's entries together, newest first (a formula, so don't type in it)
  *   <email>  one tab per person, one row per payment
  *
  * Deploy once: Deploy > New deployment > Web app, Execute as: Me, Who has access: Anyone.
  * The link that ends in /exec is built into the app, so nobody ever types it.
  *
+ * Passwords are never kept readable. The Password column holds a scrambled form (pie1$...) that can be
+ * checked but not turned back into the password. To help someone who forgot theirs, type a new
+ * temporary password straight into their Password cell and tell them: it works once as typed and is
+ * scrambled the moment they log in with it. Five wrong passwords in a row lock that email for 15 minutes.
+ *
  * @OnlyCurrentDoc
  */
 
-var VERSION = 2;
+var VERSION = 3;
+
+// New accounts need at least this many characters (older, shorter passwords keep working).
+var MIN_PASSWORD = 6;
+var MAX_TRIES = 5;
+var LOCK_SECONDS = 15 * 60;
+var HASH_ROUNDS = 1000;
 
 // Change to false once everyone has joined. Nobody new can then make an account.
 var ALLOW_NEW_PEOPLE = true;
@@ -87,7 +98,7 @@ function register_(req) {
   var email = cleanEmail_(req.email);
   if (!email) return { ok: false, code: 'bad_email', error: 'Type a full email address, like name@gmail.com.' };
   var password = req.password == null ? '' : String(req.password);
-  if (password.length < 4) return { ok: false, code: 'bad_password', error: 'Make the password at least 4 characters.' };
+  if (password.length < MIN_PASSWORD) return { ok: false, code: 'bad_password', error: 'Make the password at least ' + MIN_PASSWORD + ' characters.' };
   var ss = SpreadsheetApp.getActive();
   var people = peopleSheet_(ss);
   if (findPerson_(people, email)) return { ok: false, code: 'email_taken', error: email + ' already has a Pie account. Log in with its password.' };
@@ -96,7 +107,7 @@ function register_(req) {
   var now = new Date();
   var row = people.getLastRow() + 1;
   ensureRows_(people, row);
-  people.getRange(row, 1, 1, PEOPLE_COLUMNS.length).setValues([[email, password, now, now, clip_(req.appVersion, 20)]]);
+  people.getRange(row, 1, 1, PEOPLE_COLUMNS.length).setValues([[email, hashPassword_(password), now, now, clip_(req.appVersion, 20)]]);
   personSheet_(ss, email);   // an old tab for this email (removed from People earlier) is used again
   rebuildAll_(ss);
   return { ok: true, email: email };
@@ -116,9 +127,47 @@ function auth_(req) {
   var email = key_(req.email);
   var p = findPerson_(people, email);
   if (!p) return { ok: false, code: 'no_user', error: 'No Pie account for ' + (email || 'that email') + ' yet.' };
+  var cache = CacheService.getScriptCache();
+  var triesKey = 'pie-tries:' + p.email;
+  var tries = Number(cache.get(triesKey) || 0);
+  if (tries >= MAX_TRIES) {
+    return { ok: false, code: 'locked', error: 'Too many wrong passwords for ' + p.email + '. Wait 15 minutes, then try again.' };
+  }
   var given = req.password == null ? '' : String(req.password);
-  if (p.password !== given) return { ok: false, code: 'bad_password', error: 'Wrong password for ' + p.email + '.' };
+  if (!passwordMatches_(p.password, given)) {
+    cache.put(triesKey, String(tries + 1), LOCK_SECONDS);
+    return { ok: false, code: 'bad_password', error: 'Wrong password for ' + p.email + '.' };
+  }
+  cache.remove(triesKey);
+  // A password still readable in the Sheet (an older account, or one the owner typed in to help
+  // someone) is scrambled the first time it is used.
+  if (!isHashed_(p.password)) people.getRange(p.row, 2).setValue(hashPassword_(given));
   return { ok: true, email: p.email, row: p.row, ss: ss, people: people };
+}
+
+// ------------------------------------------------------------------ passwords
+
+var HASH_PREFIX = 'pie1$';
+
+function isHashed_(stored) {
+  return String(stored).indexOf(HASH_PREFIX) === 0;
+}
+
+/** pie1$<salt>$<hex>: salted SHA-256, repeated. Checkable, never reversible. */
+function hashPassword_(password, salt) {
+  var s = salt || Utilities.getUuid().replace(/-/g, '');
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s + ':' + password, Utilities.Charset.UTF_8);
+  for (var i = 1; i < HASH_ROUNDS; i++) bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes);
+  var hex = bytes.map(function (b) { var v = (b & 0xff).toString(16); return v.length === 1 ? '0' + v : v; }).join('');
+  return HASH_PREFIX + s + '$' + hex;
+}
+
+/** An empty Password cell never lets anyone in. */
+function passwordMatches_(stored, given) {
+  if (!stored || !given) return false;
+  if (!isHashed_(stored)) return stored === given;
+  var parts = String(stored).split('$');
+  return parts.length === 3 && hashPassword_(given, parts[1]) === stored;
 }
 
 function touch_(a, req) {

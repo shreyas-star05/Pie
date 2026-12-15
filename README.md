@@ -22,10 +22,10 @@ To check it works, open that link in a browser: it should show `{"ok":true,"app"
 ## 2. On each phone
 
 1. Install `Pie.apk` from the latest release.
-2. Type an email and a new password just for Pie, press **Continue**, then **Yes, make it**.
+2. Type an email and a new password just for Pie (at least 6 characters), press **Continue**, then **Yes, make it**.
 
-That is all anyone sees. Their tab (named by their email) appears in the Sheet, and their email and
-password go into the **People** tab, so you can help if they forget.
+That is all anyone sees. Their tab (named by their email) appears in the Sheet, and their email goes into
+the **People** tab with the password scrambled (`pie1$...`): nobody, you included, can read it back.
 
 Long-press the Pie icon for **Add expense**, **Add income** and **History**. Settings can also put an
 "Add expense" icon on the home screen.
@@ -41,8 +41,11 @@ Long-press the Pie icon for **Add expense**, **Add income** and **History**. Set
 - You can fix a row right in the Sheet: the phone picks up the change on its next sync.
 - A row typed into a person's tab by hand gets an ID and shows up on their phone too.
 - Deleting a row in the Sheet removes it from the phone. Deleting in the app removes the row from the Sheet.
-- Changing someone's password in **People** makes their phone ask for it again. Nothing on the phone is lost.
-- To stop new people joining: change `ALLOW_NEW_PEOPLE = true` to `false` at the top of the script, then redeploy (below).
+- Someone forgot their password: type a new temporary one straight into their **Password** cell and tell them.
+  It works as typed and is scrambled the moment they log in. Their phone asks for it again; nothing on the phone is lost.
+- Five wrong passwords in a row lock that email for 15 minutes.
+- **Once the family has joined, switch joining off:** change `ALLOW_NEW_PEOPLE = true` to `false` at the top of
+  the script, then redeploy (below). While it is on, anyone who gets hold of the APK can make an account in your Sheet.
 - Menu **Pie > Refresh the All tab** rebuilds the All formula if you rename or remove a tab.
 
 ## Updating the script later
