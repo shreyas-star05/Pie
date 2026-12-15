@@ -30,6 +30,7 @@ run g_theSheetIsTheTruthAndAChangedPasswordAsksAgain
 run h_aSecondPersonGetsTheirOwnTabAndShreyasComesBack
 run i_shortcutsOpenTheRightScreen
 run j_customCategoriesAndRestart
+run k_cardBillsAreRemindersOnly
 
 adb pull /sdcard/Android/data/com.shreyas.pie/files/shots ui-out/
 adb shell run-as com.shreyas.pie cat files/pie.json > ui-out/pie.json || true
