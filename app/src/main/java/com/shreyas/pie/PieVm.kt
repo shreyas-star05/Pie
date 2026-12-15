@@ -12,6 +12,9 @@ import com.shreyas.pie.core.Defaults
 import com.shreyas.pie.core.Emails
 import com.shreyas.pie.core.Entry
 import com.shreyas.pie.core.Expr
+import com.shreyas.pie.core.BillPaid
+import com.shreyas.pie.core.Bills
+import com.shreyas.pie.core.CardBill
 import com.shreyas.pie.core.Kind
 import com.shreyas.pie.core.Labels
 import com.shreyas.pie.core.Money
@@ -29,7 +32,7 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.util.UUID
 
-enum class Tab { ADD, HISTORY, SETTINGS }
+enum class Tab { ADD, HISTORY, SETTINGS, CARDS }
 
 /** The entry being typed (Add) or changed (Edit). */
 data class Form(
@@ -310,13 +313,61 @@ class PieVm(app: Application) : AndroidViewModel(app) {
         ask = null
         viewModelScope.launch {
             repo.update {
-                it.copy(email = "", password = "", entries = emptyList(), pending = emptyList(), lastSyncAt = 0, lastError = null, needsLogin = false)
+                it.copy(
+                    email = "", password = "", entries = emptyList(), pending = emptyList(), lastSyncAt = 0, lastError = null, needsLogin = false,
+                    cards = emptyList(), billsPaid = emptyList(),
+                )
             }
             Reminder.schedule(getApplication<Application>(), data.value)
+            BillReminder.schedule(getApplication<Application>(), data.value)
             tab = Tab.ADD
             edit = null
             form = freshForm(Kind.EXPENSE)
             setupError = null
+        }
+    }
+
+    // ------------------------------------------------------------------ card bills (reminders only)
+
+    /** Adds a card, or changes one when [id] is given. Returns a plain reason when it can't. */
+    fun saveCard(id: String?, name: String, billDay: Int?, dueDay: Int?): String? {
+        Bills.problem(name, billDay, dueDay, data.value.cards, id)?.let { return it }
+        val card = CardBill(id ?: ("c" + System.currentTimeMillis().toString(36)), name.trim(), billDay!!, dueDay!!)
+        viewModelScope.launch {
+            repo.update { d -> d.copy(cards = if (id == null) d.cards + card else d.cards.map { if (it.id == id) card else it }) }
+            BillReminder.schedule(getApplication<Application>(), data.value)
+        }
+        return null
+    }
+
+    fun removeCard(id: String) {
+        viewModelScope.launch {
+            repo.update { d ->
+                val cards = d.cards.filter { it.id != id }
+                d.copy(cards = cards, billsPaid = Bills.tidy(d.billsPaid, cards))
+            }
+            BillReminder.schedule(getApplication<Application>(), data.value)
+        }
+    }
+
+    /** Ticks a bill as paid. Nothing is added to spending: the purchases are already logged. */
+    fun markPaid(cardId: String, due: LocalDate, paise: Long?, note: String) {
+        viewModelScope.launch {
+            repo.update { d ->
+                val rest = d.billsPaid.filterNot { it.cardId == cardId && it.due == due }
+                d.copy(billsPaid = Bills.tidy(rest + BillPaid(cardId, due, LocalDate.now(), paise, note.trim()), d.cards))
+            }
+        }
+    }
+
+    fun unmarkPaid(cardId: String, due: LocalDate) {
+        viewModelScope.launch { repo.update { d -> d.copy(billsPaid = d.billsPaid.filterNot { it.cardId == cardId && it.due == due }) } }
+    }
+
+    fun setCardReminders(on: Boolean) {
+        viewModelScope.launch {
+            repo.update { it.copy(cardReminders = on) }
+            BillReminder.schedule(getApplication<Application>(), data.value)
         }
     }
 

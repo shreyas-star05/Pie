@@ -426,6 +426,68 @@ class PieFlowTest {
         shot("20-custom-category")
     }
 
+    @Test
+    fun k_cardBillsAreRemindersOnly() {
+        waitTag("keypad")
+        assertTrue(vm.data.value.loggedIn)
+        val entriesBefore = vm.data.value.entries.size
+        press("nav:settings")
+        press("openCards")
+        waitTag("cards")
+        waitTag("noCards")
+
+        // A bill made 10 days ago and due in 2 days.
+        val today = LocalDate.now()
+        val billDay = today.minusDays(10).dayOfMonth
+        val dueDay = today.plusDays(2).dayOfMonth
+        press("addCard")
+        type("cardForm:name", "Axis MY Zone")
+        type("cardForm:bill", billDay.toString())
+        type("cardForm:due", dueDay.toString())
+        press("cardForm:ok")
+        waitTag("card:Axis MY Zone")
+        tag("cardState:Axis MY Zone").assertTextContains("In 2 days")
+        val card = vm.data.value.cards.single()
+        assertEquals(today.plusDays(2), com.shreyas.pie.core.Bills.status(card, emptyList(), today).due)
+        // On the due day the morning check would nudge.
+        assertEquals(listOf("Axis MY Zone: due today"), BillReminder.linesFor(vm.data.value, today.plusDays(2)))
+        shot("21-card-bills")
+
+        // The Add screen shows a quiet line until it's ticked.
+        rule.runOnIdle { vm.tab = Tab.ADD }
+        waitTag("billBanner")
+        shot("22-bill-banner")
+        press("billBanner")
+        waitTag("cards")
+
+        // Ticking it paid with the amount adds nothing to spending.
+        press("cardPaid:Axis MY Zone")
+        type("payForm:amount", "12345.50")
+        type("payForm:note", "paid in full")
+        press("payForm:ok")
+        rule.waitUntil(5_000) { vm.data.value.billsPaid.size == 1 }
+        assertEquals(1234550L, vm.data.value.billsPaid.single().paise)
+        assertEquals("a paid bill is never logged as spending", entriesBefore, vm.data.value.entries.size)
+        waitTag("cardUndo:Axis MY Zone")
+        tag("cardState:Axis MY Zone").assertTextContains("Paid")
+        assertTrue(BillReminder.linesFor(vm.data.value, today.plusDays(2)).isEmpty())
+        shot("23-card-paid")
+        rule.runOnIdle { vm.tab = Tab.ADD }
+        settle()
+        assertTrue("no banner once it's paid", !has("billBanner"))
+
+        // It survives a restart, then goes when removed.
+        rule.activityRule.scenario.recreate()
+        waitTag("keypad")
+        assertEquals(1, vm.data.value.cards.size)
+        rule.runOnIdle { vm.tab = Tab.CARDS }
+        press("cardRemove:Axis MY Zone")
+        press("cardRemove:ok")
+        waitTag("noCards")
+        assertTrue(vm.data.value.cards.isEmpty() && vm.data.value.billsPaid.isEmpty())
+        noSheetWords()
+    }
+
     companion object {
         const val HOST = "http://10.0.2.2:8080"
         const val ME = "shreyas@gmail.com"

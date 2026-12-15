@@ -34,6 +34,7 @@ import com.shreyas.pie.core.Kind
 import com.shreyas.pie.core.PieData
 import com.shreyas.pie.ui.AddScreen
 import com.shreyas.pie.ui.AskDialogs
+import com.shreyas.pie.ui.CardsScreen
 import com.shreyas.pie.ui.EditScreen
 import com.shreyas.pie.ui.HistoryScreen
 import com.shreyas.pie.ui.PieTheme
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handle(intent)
         Reminder.schedule(this, vm.data.value)
+        BillReminder.schedule(this, vm.data.value)
         setContent { PieTheme { PieRoot(vm) } }
     }
 
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
             Shortcuts.ADD_EXPENSE -> vm.openAdd(Kind.EXPENSE)
             Shortcuts.ADD_INCOME -> vm.openAdd(Kind.INCOME)
             Shortcuts.HISTORY -> { vm.edit = null; vm.tab = Tab.HISTORY }
+            BillReminder.OPEN_CARDS -> { vm.edit = null; vm.tab = Tab.CARDS }
         }
     }
 }
@@ -106,6 +109,7 @@ fun PieRoot(vm: PieVm) {
             editing != null -> EditScreen(vm, data, editing)
             vm.tab == Tab.HISTORY -> HistoryScreen(vm, data, syncing)
             vm.tab == Tab.SETTINGS -> SettingsScreen(vm, data, syncing)
+            vm.tab == Tab.CARDS -> CardsScreen(vm, data)
             else -> AddScreen(vm, data, syncing)
         }
         // on Add it shows at the top, so it never covers Save while the next entry is typed

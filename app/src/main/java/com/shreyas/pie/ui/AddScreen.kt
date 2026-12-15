@@ -85,6 +85,7 @@ fun AddScreen(vm: PieVm, data: PieData, syncing: Boolean) {
             }
         }
         if (data.needsLogin) LoginBanner(vm)
+        BillBanner(vm, data)
         EntryForm(vm, data, vm.form, editing = false)
     }
 }

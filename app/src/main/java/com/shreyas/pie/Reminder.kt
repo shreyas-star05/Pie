@@ -87,7 +87,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 ) {
                     Reminder.notify(ctx)
                 }
+                if (intent.action == BillReminder.ACTION_FIRE) BillReminder.notify(ctx, BillReminder.linesFor(d))
                 Reminder.schedule(ctx, d)
+                BillReminder.schedule(ctx, d)
             } finally {
                 done.finish()
             }

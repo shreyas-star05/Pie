@@ -59,6 +59,10 @@ data class PieData(
     /** The server refused the email or password (changed by the owner?): ask to log in again, keep everything. */
     val needsLogin: Boolean = false,
     val askedNotifications: Boolean = false,
+    /** Credit cards whose bills Pie reminds you about. Reminders only: bill payments are never logged. */
+    val cards: List<CardBill> = emptyList(),
+    val billsPaid: List<BillPaid> = emptyList(),
+    val cardReminders: Boolean = true,
 ) {
     val loggedIn: Boolean get() = email.isNotEmpty()
 
@@ -94,6 +98,9 @@ data class PieData(
             "reminderOn" to reminderOn, "reminderMinute" to reminderMinute,
             "lastSyncAt" to lastSyncAt, "lastError" to lastError,
             "needsLogin" to needsLogin, "askedNotifications" to askedNotifications,
+            "cards" to cards.map { Bills.cardMap(it) },
+            "billsPaid" to billsPaid.map { Bills.paidMap(it) },
+            "cardReminders" to cardReminders,
         ),
     )
 
@@ -124,6 +131,9 @@ data class PieData(
                 lastError = m.str("lastError"),
                 needsLogin = m.bool("needsLogin") ?: false,
                 askedNotifications = m.bool("askedNotifications") ?: false,
+                cards = m.objs("cards").mapNotNull { Bills.cardOf(it) },
+                billsPaid = m.objs("billsPaid").mapNotNull { Bills.paidOf(it) },
+                cardReminders = m.bool("cardReminders") ?: true,
             )
         }
     }

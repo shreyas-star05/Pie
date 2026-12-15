@@ -109,6 +109,14 @@ fun SettingsScreen(vm: PieVm, data: PieData, syncing: Boolean) {
                 }
             }
 
+            Card("Card bills") {
+                Text("Statement and due dates for your credit cards, with a nudge before each bill is due.")
+                Text("Reminders only: paying a card bill is never logged as spending, so nothing counts twice.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { vm.tab = Tab.CARDS }, modifier = Modifier.testTag("openCards")) {
+                    Text(if (data.cards.isEmpty()) "Add your cards" else "Open card bills (${data.cards.size})")
+                }
+            }
+
             Card("Categories") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Expense", catKind == Kind.EXPENSE, PieColors.expense, "catKind:Expense") { catKind = Kind.EXPENSE }
