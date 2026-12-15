@@ -87,7 +87,7 @@ fun SetupScreen(vm: PieVm) {
             modifier = Modifier.fillMaxWidth().testTag("password"),
         )
         Text(
-            "Make a new password just for Pie. Don't use your email's password: the person who gave you Pie can see it, so they can help if you forget.",
+            "Make a new password just for Pie, at least 6 characters. Don't use your email's password. If you forget it, the person who gave you Pie can set a new one for you.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

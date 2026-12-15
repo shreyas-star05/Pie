@@ -14,7 +14,7 @@ const del = id => ({ op: 'delete', id });
 
 const ME = 'shreyas@gmail.com';
 
-function joined(email = ME, password = '0123') {
+function joined(email = ME, password = '012345') {
   const env = makeEnv();
   const r = env.post({ action: 'register', email, password, appVersion: '1.0' });
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -31,19 +31,20 @@ test('the Sheet columns match the app (core Sheet.kt)', () => {
 
 test('ping and the plain link say what is deployed', () => {
   const env = makeEnv();
-  assert.deepEqual(env.post({ action: 'ping' }), { ok: true, app: 'pie', version: 2, sheet: 'Pie family money', joining: true });
+  assert.deepEqual(env.post({ action: 'ping' }), { ok: true, app: 'pie', version: 3, sheet: 'Pie family money', joining: true });
   assert.equal(JSON.parse(env.ctx.doGet().s).app, 'pie');
   assert.equal(env.post({ action: 'dance' }).code, 'unknown_action');
   assert.equal(JSON.parse(env.ctx.doPost({ postData: { contents: 'not json' } }).s).code, 'bad_request');
 });
 
 test('joining turns the empty Sheet1 into People, makes the person tab and the All tab', () => {
-  const env = joined(ME, '0123');
+  const env = joined(ME, '012345');
   assert.deepEqual(env.ss.getSheets().map(s => s.getName()), ['People', 'All', ME]);
   const people = env.tab('People');
   assert.equal(people.length, 1);
   assert.equal(people[0].Email, ME);
-  assert.equal(people[0].Password, '0123', 'password kept exactly, leading zero too');
+  assert.match(people[0].Password, /^pie1\$[0-9a-f]{32}\$[0-9a-f]{64}$/, 'stored scrambled');
+  assert.doesNotMatch(people[0].Password, /012345/, 'never readable');
   assert.ok(people[0].Joined instanceof Date);
   assert.equal(people[0]['App version'], '1.0');
   assert.equal(env.ss.getSheetByName('People').formats['B2:B'], '@');
@@ -60,7 +61,7 @@ test('a Sheet that already has other tabs gets People added at the front', () =>
   const env = makeEnv();
   env.ss.sheets[0].setName('My notes');
   env.ss.sheets[0].put(1, 1, 'keep me');
-  assert.equal(env.post({ action: 'register', email: 'dilip@gmail.com', password: 'abcd' }).ok, true);
+  assert.equal(env.post({ action: 'register', email: 'dilip@gmail.com', password: 'abcdef' }).ok, true);
   assert.deepEqual(env.ss.getSheets().map(s => s.getName()), ['People', 'All', 'My notes', 'dilip@gmail.com']);
   assert.equal(env.ss.getSheetByName('My notes').get(1, 1), 'keep me');
 });
@@ -76,39 +77,85 @@ test('an email is stored in small letters without spaces, and a second person ge
 test('joining is refused for bad emails, short passwords, emails already in, and when closed', () => {
   const env = joined();
   for (const bad of ['shreyas', 'a@b', '@gmail.com', 'mom/dad@x.com', "o'brien@x.com", 'a b@x.com'.replace(' ', '[') , 'x'.repeat(80) + '@g.com', '']) {
-    assert.equal(env.post({ action: 'register', email: bad, password: 'abcd' }).code, 'bad_email', bad);
+    assert.equal(env.post({ action: 'register', email: bad, password: 'abcdef' }).code, 'bad_email', bad);
   }
   assert.equal(env.post({ action: 'register', email: 'piyu@gmail.com', password: '123' }).code, 'bad_password');
-  const taken = env.post({ action: 'register', email: 'SHREYAS@gmail.com', password: 'abcd' });
+  const taken = env.post({ action: 'register', email: 'SHREYAS@gmail.com', password: 'abcdef' });
   assert.equal(taken.code, 'email_taken'); assert.match(taken.error, /Log in/);
   env.ctx.ALLOW_NEW_PEOPLE = false;
-  assert.equal(env.post({ action: 'register', email: 'priyanka@gmail.com', password: 'abcd' }).code, 'closed');
-  assert.equal(env.post({ action: 'register', email: ME, password: 'abcd' }).code, 'email_taken', 'people already in are told to log in even when closed');
+  assert.equal(env.post({ action: 'register', email: 'priyanka@gmail.com', password: 'abcdef' }).code, 'closed');
+  assert.equal(env.post({ action: 'register', email: ME, password: 'abcdef' }).code, 'email_taken', 'people already in are told to log in even when closed');
   assert.equal(env.tab('People').length, 1);
 });
 
 test('login checks the email (any case, stray spaces) and the password, and notes the last sync', () => {
-  const env = joined(ME, '0123');
-  assert.deepEqual(env.post({ action: 'login', email: ' Shreyas@Gmail.com ', password: '0123', appVersion: '1.1' }), { ok: true, email: ME });
+  const env = joined(ME, '012345');
+  assert.deepEqual(env.post({ action: 'login', email: ' Shreyas@Gmail.com ', password: '012345', appVersion: '1.1' }), { ok: true, email: ME });
   assert.equal(env.tab('People')[0]['App version'], '1.1');
   assert.equal(env.post({ action: 'login', email: ME, password: '123' }).code, 'bad_password');
   assert.equal(env.post({ action: 'login', email: ME }).code, 'bad_password');
-  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: '0123' }).code, 'no_user');
-  assert.equal(env.post({ action: 'login', password: '0123' }).code, 'no_user');
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: '012345' }).code, 'no_user');
+  assert.equal(env.post({ action: 'login', password: '012345' }).code, 'no_user');
 });
 
 test('a password the owner retyped in the Sheet as a number still works', () => {
-  const env = joined('dilip@gmail.com', 'abcd');
+  const env = joined('dilip@gmail.com', 'abcdef');
   env.ss.getSheetByName('People').put(2, 2, 4321);
   assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: '4321' }).ok, true);
-  assert.equal(env.post({ action: 'sync', email: 'dilip@gmail.com', password: 'abcd', ops: [] }).code, 'bad_password');
+  assert.equal(env.post({ action: 'sync', email: 'dilip@gmail.com', password: 'abcdef', ops: [] }).code, 'bad_password');
+});
+
+test('passwords are never readable in the Sheet, and older readable ones are scrambled on first use', () => {
+  const env = joined('dilip@gmail.com', 'abcdef');
+  const cell = () => env.tab('People')[0].Password;
+  assert.match(cell(), /^pie1\$/);
+  const first = cell();
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: 'abcdef' }).ok, true);
+  assert.equal(cell(), first, 'a scrambled password stays as it is');
+  // the owner helps someone who forgot: types a temporary password straight into the cell
+  env.ss.getSheetByName('People').put(2, 2, 'temp99');
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: 'abcdef' }).code, 'bad_password');
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: 'temp99' }).ok, true);
+  assert.match(cell(), /^pie1\$/, 'scrambled the moment it is used');
+  assert.notEqual(cell(), first, 'fresh salt');
+  assert.equal(env.post({ action: 'sync', email: 'dilip@gmail.com', password: 'temp99', ops: [] }).ok, true);
+});
+
+test('an empty Password cell lets nobody in', () => {
+  const env = joined('dilip@gmail.com', 'abcdef');
+  env.ss.getSheetByName('People').put(2, 2, '');
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com', password: '' }).code, 'bad_password');
+  assert.equal(env.post({ action: 'login', email: 'dilip@gmail.com' }).code, 'bad_password');
+});
+
+test('five wrong passwords lock that email for a while; the right one clears the count', () => {
+  const env = joined();
+  for (let i = 0; i < 4; i++) assert.equal(env.post({ action: 'login', email: ME, password: 'nope' + i }).code, 'bad_password');
+  assert.equal(env.post({ action: 'login', email: ME, password: '012345' }).ok, true, 'four misses then right: fine');
+  for (let i = 0; i < 5; i++) assert.equal(env.post({ action: 'login', email: ME, password: 'nope' + i }).code, 'bad_password');
+  const locked = env.post({ action: 'login', email: ME, password: '012345' });
+  assert.equal(locked.code, 'locked', 'even the right password waits');
+  assert.doesNotMatch(locked.error, /sheet/i);
+  assert.equal(env.post({ action: 'sync', email: ME, password: '012345', ops: [] }).code, 'locked');
+  env.cache.clear();   // 15 minutes later
+  assert.equal(env.post({ action: 'login', email: ME, password: '012345' }).ok, true);
+});
+
+test('new accounts need 6 characters; an older shorter password still logs in', () => {
+  const env = makeEnv();
+  const short = env.post({ action: 'register', email: 'aai@gmail.com', password: 'abcde' });
+  assert.equal(short.code, 'bad_password');
+  assert.match(short.error, /6 characters/);
+  assert.equal(env.post({ action: 'register', email: 'aai@gmail.com', password: 'abcdef' }).ok, true);
+  env.ss.getSheetByName('People').put(2, 2, '0123');   // an account made before this rule
+  assert.equal(env.post({ action: 'login', email: 'aai@gmail.com', password: '0123' }).ok, true);
 });
 
 test('someone removed from People and joining again gets their old tab back', () => {
   const env = joined();
-  env.post({ action: 'sync', email: ME, password: '0123', ops: [{ op: 'save', id: 'k', entry: { id: 'k', date: '2026-12-10', time: '06:40', type: 'Expense', amount: 10, category: 'Milk', paidVia: 'Cash', note: '', loggedAt: 1 } }] });
+  env.post({ action: 'sync', email: ME, password: '012345', ops: [{ op: 'save', id: 'k', entry: { id: 'k', date: '2026-12-10', time: '06:40', type: 'Expense', amount: 10, category: 'Milk', paidVia: 'Cash', note: '', loggedAt: 1 } }] });
   env.ss.getSheetByName('People').getRange(2, 1, 1, 5).clearContent();
-  assert.equal(env.post({ action: 'register', email: ME, password: 'newpw' }).ok, true);
+  assert.equal(env.post({ action: 'register', email: ME, password: 'newpw1' }).ok, true);
   assert.deepEqual(env.ss.getSheets().map(s => s.getName()), ['People', 'All', ME]);
   assert.equal(env.tab(ME).length, 1, 'old entries still there');
 });
@@ -117,22 +164,22 @@ test('nothing a person can see talks about the Sheet', () => {
   const env = joined();
   const errors = [
     JSON.parse(env.ctx.doPost({ postData: { contents: '{' } }).s).error,
-    env.post({ action: 'login', email: 'nobody@gmail.com', password: 'abcd' }).error,
+    env.post({ action: 'login', email: 'nobody@gmail.com', password: 'abcdef' }).error,
     env.post({ action: 'login', email: ME, password: 'nope' }).error,
-    env.post({ action: 'register', email: 'bad', password: 'abcd' }).error,
+    env.post({ action: 'register', email: 'bad', password: 'abcdef' }).error,
     env.post({ action: 'register', email: 'ok@gmail.com', password: '1' }).error,
-    env.post({ action: 'register', email: ME, password: 'abcd' }).error,
+    env.post({ action: 'register', email: ME, password: 'abcdef' }).error,
   ];
   env.ctx.ALLOW_NEW_PEOPLE = false;
-  errors.push(env.post({ action: 'register', email: 'new@gmail.com', password: 'abcd' }).error);
+  errors.push(env.post({ action: 'register', email: 'new@gmail.com', password: 'abcdef' }).error);
   env.lock.free = false;
-  errors.push(env.post({ action: 'sync', email: ME, password: '0123', ops: [] }).error);
+  errors.push(env.post({ action: 'sync', email: ME, password: '012345', ops: [] }).error);
   for (const e of errors) { assert.ok(e, 'has a message'); assert.doesNotMatch(e, /sheet/i, e); }
 });
 
 test('sync writes one row per entry with real dates and numbers', () => {
   const env = joined();
-  const r = env.post({ action: 'sync', email: ME, password: '0123', ops: [save(entry('e1')), save(entry('e2', { type: 'Income', amount: 50000.5, category: 'Salary', paidVia: 'Bank', note: 'December', time: '09:05' }))] });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', ops: [save(entry('e1')), save(entry('e2', { type: 'Income', amount: 50000.5, category: 'Salary', paidVia: 'Bank', note: 'December', time: '09:05' }))] });
   assert.equal(r.ok, true); assert.equal(r.saved, 2); assert.deepEqual(plain(r.rejected), []);
   const rows = env.tab(ME);
   assert.equal(rows.length, 2);
@@ -152,7 +199,7 @@ test('sync writes one row per entry with real dates and numbers', () => {
 
 test('sending the same entry again never makes a second row; a changed entry is replaced in place', () => {
   const env = joined();
-  const auth = { action: 'sync', email: ME, password: '0123' };
+  const auth = { action: 'sync', email: ME, password: '012345' };
   env.post(Object.assign({ ops: [save(entry('e1')), save(entry('e2'))] }, auth));
   env.post(Object.assign({ ops: [save(entry('e1'))] }, auth));   // a retry after a lost answer
   assert.equal(env.tab(ME).length, 2);
@@ -164,7 +211,7 @@ test('sending the same entry again never makes a second row; a changed entry is 
 
 test('delete removes the row; the last change for an id wins; unknown ids are ignored', () => {
   const env = joined();
-  const auth = { action: 'sync', email: ME, password: '0123' };
+  const auth = { action: 'sync', email: ME, password: '012345' };
   env.post(Object.assign({ ops: [save(entry('a')), save(entry('b')), save(entry('c'))] }, auth));
   const r = env.post(Object.assign({ ops: [del('b'), del('nope'), save(entry('d')), del('d'), del('c'), save(entry('c', { amount: 7 }))] }, auth));
   assert.deepEqual([r.saved, r.deleted], [1, 1]);
@@ -174,7 +221,7 @@ test('delete removes the row; the last change for an id wins; unknown ids are ig
 
 test('deleting the only row left on a trimmed sheet blanks it instead of failing', () => {
   const env = joined();
-  const auth = { action: 'sync', email: ME, password: '0123' };
+  const auth = { action: 'sync', email: ME, password: '012345' };
   env.post(Object.assign({ ops: [save(entry('a'))] }, auth));
   env.ss.getSheetByName(ME).maxRows = 2;
   const r = env.post(Object.assign({ ops: [del('a')] }, auth));
@@ -187,21 +234,21 @@ test('a full sheet grows instead of refusing new rows', () => {
   const env = joined();
   env.ss.getSheetByName(ME).maxRows = 3;
   const ops = ['a', 'b', 'c', 'd', 'e'].map(id => save(entry(id)));
-  const r = env.post({ action: 'sync', email: ME, password: '0123', ops });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', ops });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(env.tab(ME).length, 5);
 });
 
 test('impossible entries are refused one by one; the rest still land', () => {
   const env = joined();
-  const r = env.post({ action: 'sync', email: ME, password: '0123', ops: [save(entry('ok')), save(entry('zero', { amount: 0 })), save(entry('date', { date: '10/12/2026' })), save(entry('huge', { amount: 1e10 }))] });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', ops: [save(entry('ok')), save(entry('zero', { amount: 0 })), save(entry('date', { date: '10/12/2026' })), save(entry('huge', { amount: 1e10 }))] });
   assert.deepEqual(plain(r.rejected.map(x => x.id)), ['zero', 'date', 'huge']);
   assert.deepEqual(env.tab(ME).map(x => x.ID), ['ok']);
 });
 
 test('text that looks like a formula is stored as text, and long text is cut', () => {
   const env = joined();
-  env.post({ action: 'sync', email: ME, password: '0123', ops: [save(entry('f', { note: '=HYPERLINK("x")', category: '+Fun', paidVia: 'x'.repeat(50) }))] });
+  env.post({ action: 'sync', email: ME, password: '012345', ops: [save(entry('f', { note: '=HYPERLINK("x")', category: '+Fun', paidVia: 'x'.repeat(50) }))] });
   const [row] = env.tab(ME);
   assert.equal(row.Note, `'=HYPERLINK("x")`);
   assert.equal(row.Category, "'+Fun");
@@ -211,7 +258,7 @@ test('text that looks like a formula is stored as text, and long text is cut', (
 
 test('sync only sends back entries from the date asked for', () => {
   const env = joined();
-  const r = env.post({ action: 'sync', email: ME, password: '0123', from: '2026-12-01', ops: [save(entry('old', { date: '2026-11-30' })), save(entry('new', { date: '2026-12-01' }))] });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', from: '2026-12-01', ops: [save(entry('old', { date: '2026-11-30' })), save(entry('new', { date: '2026-12-01' }))] });
   assert.deepEqual(plain(r.entries.map(e => e.id)), ['new']);
   assert.equal(r.from, '2026-12-01');
   assert.equal(env.tab(ME).length, 2);
@@ -226,7 +273,7 @@ test('rows the owner typed by hand get an id and come to the phone; unreadable r
   me.getRange(4, 1, 1, 6).setValues([['soon', '', 'Expense', 100, 'Milk', 'Cash']]);
   me.getRange(5, 1, 1, 10).setValues([[ist(2026, 12, 9), '', 'Expense', 40, 'Tea', 'Cash', '', ME, '', 'dup']]);
   me.getRange(6, 1, 1, 10).setValues([[ist(2026, 12, 9), '', 'Expense', 60, 'Tea', 'Cash', '', ME, '', 'dup']]);
-  const r = env.post({ action: 'sync', email: ME, password: '0123', ops: [] });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', ops: [] });
   const byNote = Object.fromEntries(r.entries.map(e => [e.category + ':' + e.amount, e]));
   assert.equal(r.entries.length, 4, JSON.stringify(r.entries));
   assert.deepEqual(plain([byNote['Gift:2500'].date, byNote['Gift:2500'].time, byNote['Gift:2500'].type, byNote['Gift:2500'].note]), ['2026-12-08', '08:05', 'Income', 'from mama']);
@@ -236,29 +283,29 @@ test('rows the owner typed by hand get an id and come to the phone; unreadable r
   assert.equal(ids[3], 'dup'); assert.notEqual(ids[4], 'dup', 'a copied id gets replaced');
   assert.equal(new Set(r.entries.map(e => e.id)).size, 4);
   // the next sync sees the same ids (they were written into the Sheet)
-  const again = env.post({ action: 'sync', email: ME, password: '0123', ops: [] });
+  const again = env.post({ action: 'sync', email: ME, password: '012345', ops: [] });
   assert.deepEqual(plain(again.entries.map(e => e.id).sort()), plain(r.entries.map(e => e.id).sort()));
 });
 
 test('a wrong password or unknown email never touches the entries', () => {
   const env = joined();
   assert.equal(env.post({ action: 'sync', email: ME, password: 'nope', ops: [save(entry('x'))] }).code, 'bad_password');
-  assert.equal(env.post({ action: 'sync', email: 'ghost@gmail.com', password: '0123', ops: [save(entry('x'))] }).code, 'no_user');
+  assert.equal(env.post({ action: 'sync', email: 'ghost@gmail.com', password: '012345', ops: [save(entry('x'))] }).code, 'no_user');
   assert.equal(env.tab(ME).length, 0);
 });
 
 test('a busy Sheet answers busy instead of waiting forever', () => {
   const env = joined();
   env.lock.free = false;
-  assert.equal(env.post({ action: 'sync', email: ME, password: '0123', ops: [] }).code, 'busy');
+  assert.equal(env.post({ action: 'sync', email: ME, password: '012345', ops: [] }).code, 'busy');
   env.lock.free = true;
-  assert.equal(env.post({ action: 'sync', email: ME, password: '0123', ops: [] }).ok, true);
+  assert.equal(env.post({ action: 'sync', email: ME, password: '012345', ops: [] }).ok, true);
 });
 
 test('if the person tab was deleted, the next sync makes a fresh one', () => {
   const env = joined();
   env.ss.sheets = env.ss.sheets.filter(s => s.getName() !== ME);
-  const r = env.post({ action: 'sync', email: ME, password: '0123', ops: [save(entry('a'))] });
+  const r = env.post({ action: 'sync', email: ME, password: '012345', ops: [save(entry('a'))] });
   assert.equal(r.ok, true);
   assert.equal(env.tab(ME).length, 1);
 });
@@ -267,7 +314,7 @@ test('a Sheet that refuses the lakh number format falls back to the plain one', 
   const env = makeEnv();
   const orig = env.ss.insertSheet.bind(env.ss);
   env.ss.insertSheet = (n, i) => { const s = orig(n, i); s.badFormats = [vm.runInContext('INDIAN_AMOUNT', env.ctx)]; return s; };
-  assert.equal(env.post({ action: 'register', email: 'dilip@gmail.com', password: 'abcd' }).ok, true);
+  assert.equal(env.post({ action: 'register', email: 'dilip@gmail.com', password: 'abcdef' }).ok, true);
   assert.equal(env.ss.getSheetByName('dilip@gmail.com').formats['D2:D'], '#,##0.00');
 });
 

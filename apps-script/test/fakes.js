@@ -91,11 +91,21 @@ function pad(n) { return String(n).padStart(2, '0'); }
 function makeEnv() {
   const ss = new FakeSpreadsheet();
   const lock = { free: true, released: 0 };
+  const cache = new Map();   // CacheService: tests clear it to play "15 minutes later"
   const ctx = {
     SpreadsheetApp: { getActive: () => ss, getUi: () => ({ createMenu: () => ({ addItem() { return this; }, addToUi() {} }) }) },
+    CacheService: { getScriptCache: () => ({ get: k => (cache.has(k) ? cache.get(k) : null), put: (k, v) => { cache.set(k, String(v)); }, remove: k => { cache.delete(k); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => lock.free, waitLock: () => {}, releaseLock: () => { lock.released++; } }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      Charset: { UTF_8: 'UTF_8' },
+      // Like Apps Script: takes a string (with a charset) or a byte array, returns signed bytes.
+      computeDigest: (alg, value) => {
+        if (alg !== 'SHA_256') throw new Error('fake computeDigest: unsupported ' + alg);
+        const buf = typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value.map(b => b & 0xff));
+        return [...crypto.createHash('sha256').update(buf).digest()].map(b => (b > 127 ? b - 256 : b));
+      },
       formatDate: (d, tz, fmt) => {
         const t = new Date(d.getTime() + (OFFSETS[tz] ?? 0) * 60000);
         if (fmt === 'yyyy-MM-dd') return t.toISOString().slice(0, 10);
@@ -120,7 +130,7 @@ function makeEnv() {
     const rows = s.rows(); const h = rows[0] || [];
     return rows.slice(1).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] === undefined ? '' : r[i]])));
   };
-  return { ctx, ss, lock, post, tab };
+  return { ctx, ss, lock, cache, post, tab };
 }
 
 module.exports = { makeEnv, FakeSheet, FakeRange, FakeSpreadsheet, ROOT, CODE };
