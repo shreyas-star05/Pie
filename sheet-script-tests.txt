@@ -1,0 +1,178 @@
+TAP version 13
+# Subtest: the Sheet columns match the app (core Sheet.kt)
+ok 1 - the Sheet columns match the app (core Sheet.kt)
+  ---
+  duration_ms: 2.299392
+  type: 'test'
+  ...
+# Subtest: ping and the plain link say what is deployed
+ok 2 - ping and the plain link say what is deployed
+  ---
+  duration_ms: 0.740144
+  type: 'test'
+  ...
+# Subtest: joining turns the empty Sheet1 into People, makes the person tab and the All tab
+ok 3 - joining turns the empty Sheet1 into People, makes the person tab and the All tab
+  ---
+  duration_ms: 8.459207
+  type: 'test'
+  ...
+# Subtest: a Sheet that already has other tabs gets People added at the front
+ok 4 - a Sheet that already has other tabs gets People added at the front
+  ---
+  duration_ms: 5.479814
+  type: 'test'
+  ...
+# Subtest: an email is stored in small letters without spaces, and a second person gets their own tab
+ok 5 - an email is stored in small letters without spaces, and a second person gets their own tab
+  ---
+  duration_ms: 11.691018
+  type: 'test'
+  ...
+# Subtest: joining is refused for bad emails, short passwords, emails already in, and when closed
+ok 6 - joining is refused for bad emails, short passwords, emails already in, and when closed
+  ---
+  duration_ms: 5.210661
+  type: 'test'
+  ...
+# Subtest: login checks the email (any case, stray spaces) and the password, and notes the last sync
+ok 7 - login checks the email (any case, stray spaces) and the password, and notes the last sync
+  ---
+  duration_ms: 11.346492
+  type: 'test'
+  ...
+# Subtest: a password the owner retyped in the Sheet as a number still works
+ok 8 - a password the owner retyped in the Sheet as a number still works
+  ---
+  duration_ms: 9.985492
+  type: 'test'
+  ...
+# Subtest: passwords are never readable in the Sheet, and older readable ones are scrambled on first use
+ok 9 - passwords are never readable in the Sheet, and older readable ones are scrambled on first use
+  ---
+  duration_ms: 13.620656
+  type: 'test'
+  ...
+# Subtest: an empty Password cell lets nobody in
+ok 10 - an empty Password cell lets nobody in
+  ---
+  duration_ms: 3.692474
+  type: 'test'
+  ...
+# Subtest: five wrong passwords lock that email for a while; the right one clears the count
+ok 11 - five wrong passwords lock that email for a while; the right one clears the count
+  ---
+  duration_ms: 36.837763
+  type: 'test'
+  ...
+# Subtest: new accounts need 6 characters; an older shorter password still logs in
+ok 12 - new accounts need 6 characters; an older shorter password still logs in
+  ---
+  duration_ms: 6.253268
+  type: 'test'
+  ...
+# Subtest: someone removed from People and joining again gets their old tab back
+ok 13 - someone removed from People and joining again gets their old tab back
+  ---
+  duration_ms: 11.221009
+  type: 'test'
+  ...
+# Subtest: nothing a person can see talks about the Sheet
+ok 14 - nothing a person can see talks about the Sheet
+  ---
+  duration_ms: 7.18396
+  type: 'test'
+  ...
+# Subtest: sync writes one row per entry with real dates and numbers
+ok 15 - sync writes one row per entry with real dates and numbers
+  ---
+  duration_ms: 7.239474
+  type: 'test'
+  ...
+# Subtest: sending the same entry again never makes a second row; a changed entry is replaced in place
+ok 16 - sending the same entry again never makes a second row; a changed entry is replaced in place
+  ---
+  duration_ms: 13.852938
+  type: 'test'
+  ...
+# Subtest: delete removes the row; the last change for an id wins; unknown ids are ignored
+ok 17 - delete removes the row; the last change for an id wins; unknown ids are ignored
+  ---
+  duration_ms: 9.968392
+  type: 'test'
+  ...
+# Subtest: deleting the only row left on a trimmed sheet blanks it instead of failing
+ok 18 - deleting the only row left on a trimmed sheet blanks it instead of failing
+  ---
+  duration_ms: 9.896117
+  type: 'test'
+  ...
+# Subtest: a full sheet grows instead of refusing new rows
+ok 19 - a full sheet grows instead of refusing new rows
+  ---
+  duration_ms: 7.400689
+  type: 'test'
+  ...
+# Subtest: impossible entries are refused one by one; the rest still land
+ok 20 - impossible entries are refused one by one; the rest still land
+  ---
+  duration_ms: 6.953759
+  type: 'test'
+  ...
+# Subtest: text that looks like a formula is stored as text, and long text is cut
+ok 21 - text that looks like a formula is stored as text, and long text is cut
+  ---
+  duration_ms: 7.164742
+  type: 'test'
+  ...
+# Subtest: sync only sends back entries from the date asked for
+ok 22 - sync only sends back entries from the date asked for
+  ---
+  duration_ms: 7.114129
+  type: 'test'
+  ...
+# Subtest: rows the owner typed by hand get an id and come to the phone; unreadable rows stay but are not sent
+ok 23 - rows the owner typed by hand get an id and come to the phone; unreadable rows stay but are not sent
+  ---
+  duration_ms: 10.354014
+  type: 'test'
+  ...
+# Subtest: a wrong password or unknown email never touches the entries
+ok 24 - a wrong password or unknown email never touches the entries
+  ---
+  duration_ms: 6.869792
+  type: 'test'
+  ...
+# Subtest: a busy Sheet answers busy instead of waiting forever
+ok 25 - a busy Sheet answers busy instead of waiting forever
+  ---
+  duration_ms: 7.872964
+  type: 'test'
+  ...
+# Subtest: if the person tab was deleted, the next sync makes a fresh one
+ok 26 - if the person tab was deleted, the next sync makes a fresh one
+  ---
+  duration_ms: 6.768087
+  type: 'test'
+  ...
+# Subtest: a Sheet that refuses the lakh number format falls back to the plain one
+ok 27 - a Sheet that refuses the lakh number format falls back to the plain one
+  ---
+  duration_ms: 3.334435
+  type: 'test'
+  ...
+# Subtest: the script asks only for this one Sheet (no Drive, Gmail or outside requests)
+ok 28 - the script asks only for this one Sheet (no Drive, Gmail or outside requests)
+  ---
+  duration_ms: 0.227821
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 385.239852
